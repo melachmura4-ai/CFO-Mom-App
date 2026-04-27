@@ -1,0 +1,1985 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CFO Mom — Business Financial Clarity</title>
+<meta name="description" content="Three core numbers. One simple dashboard. Financial clarity for moms running businesses." />
+<meta name="theme-color" content="#5F7A66" />
+
+<!-- Brand fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Plus+Jakarta+Sans:wght@300..800&display=swap" rel="stylesheet">
+
+<!-- Tailwind via Play CDN -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- React, ReactDOM, lucide-react via importmap -->
+<script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@18.2.0",
+    "react/jsx-runtime": "https://esm.sh/react@18.2.0/jsx-runtime",
+    "react-dom": "https://esm.sh/react-dom@18.2.0?deps=react@18.2.0",
+    "react-dom/client": "https://esm.sh/react-dom@18.2.0/client?deps=react@18.2.0",
+    "lucide-react": "https://esm.sh/lucide-react@0.439.0?deps=react@18.2.0,react-dom@18.2.0"
+  }
+}
+</script>
+
+<!-- Babel standalone for JSX in browser -->
+<script src="https://unpkg.com/@babel/standalone@7.24.0/babel.min.js"></script>
+
+<style>
+  body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: #FAF8F4; color: #2A3328; margin: 0; }
+  #loading-screen { display: flex; align-items: center; justify-content: center; min-height: 100vh; flex-direction: column; gap: 0.75rem; }
+  #loading-screen .logo { font-family: 'Fraunces', Georgia, serif; font-size: 2rem; font-weight: 500; color: #5F7A66; letter-spacing: -0.02em; }
+  #loading-screen .sub { font-size: 0.85rem; color: #9A957F; letter-spacing: 0.05em; }
+  .pulse { animation: pulse 1.5s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+</style>
+</head>
+<body>
+<div id="root">
+  <div id="loading-screen">
+    <div class="logo pulse">CFO Mom</div>
+    <div class="sub">Loading your workspace…</div>
+  </div>
+</div>
+
+<script type="text/babel" data-type="module" data-presets="react">
+import React, { useState, useEffect, useReducer, useMemo, useCallback } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  LayoutDashboard, TrendingUp, TrendingDown, DollarSign, Calendar,
+  PlusCircle, Trash2, Edit3, Wallet, Target, Activity, PieChart,
+  AlertCircle, CheckCircle2, X, Menu, Settings, BookOpen, CreditCard,
+  Banknote, Receipt, Search, Download, Upload, Sparkles, ChevronDown,
+  ChevronRight, Building2, Coins, BarChart3, Tag, Filter, Heart,
+  CheckSquare, Square, ArrowUpRight, ArrowDownRight, Info,
+} from "lucide-react";
+
+/* ============================================================
+   CFO MOM — Business Financial Software (Prototype)
+   Brand: sage, white, gold | Editorial-warm aesthetic
+   Storage: browser localStorage (per-browser, persistent)
+   ============================================================ */
+
+// -------------------- CONSTANTS --------------------
+
+const ACCOUNT_OWNERS = ["Sole Prop", "LLC", "S-Corp", "Partner", "Business"];
+
+const ACCOUNT_TYPES = [
+  "Business Checking", "Business Savings", "Business Money Market",
+  "Business Credit Card", "Merchant Account (Stripe/Square/PayPal)",
+  "Business Loan", "Line of Credit", "SBA Loan", "Equipment Loan",
+  "Owner Capital Account", "Tax Savings Account", "Payroll Account",
+  "Profit Account", "Pay Yourself Account", "Other",
+];
+
+const EXPENSE_CATEGORIES = [
+  "Cost of Goods Sold (COGS)", "Software & Subscriptions", "Website & Hosting",
+  "Advertising & Marketing", "Contractors & Freelancers", "Payroll & W-2 Wages",
+  "Payroll Taxes", "Employee Benefits", "Office Rent", "Office Utilities",
+  "Office Supplies", "Shipping & Postage", "Equipment & Hardware", "Inventory",
+  "Packaging", "Merchant/Processing Fees", "Bank Fees",
+  "Professional Services (Legal/Accounting)", "Coaching & Education",
+  "Courses & Memberships", "Books & Training", "Business Insurance",
+  "Health Insurance (Owner)", "Business Meals", "Business Travel",
+  "Mileage / Auto", "Licenses & Permits", "Taxes Paid (Fed/State/Local)",
+  "Other",
+];
+
+const INCOME_TYPES = [
+  "Income: 1:1 Coaching", "Income: Group Program", "Income: Digital Product",
+  "Income: Course", "Income: Membership", "Income: Done-For-You Service",
+  "Income: Retainer", "Income: Consulting", "Income: Speaking / Workshop",
+  "Income: Affiliate", "Income: Sponsorship", "Income: Product Sales",
+  "Income: Refund Received", "Income: Interest", "Income: Other",
+];
+
+const TXN_TYPES = ["Income", "Expense", "Transfer"];
+const FREQUENCIES = ["One-time", "Weekly", "Biweekly", "Monthly", "Quarterly", "Semi-Annual", "Annual", "Irregular"];
+const GOAL_TYPES = ["Tax Savings", "Profit Reserve", "Pay Yourself Raise", "Emergency / Cushion Fund", "Debt Paydown", "Equipment", "Education/Course", "Hire/Contractor", "Launch Fund", "Other"];
+
+const DEFAULT_PAY_PCT = { ownerPay: 0.30, profit: 0.05, tax: 0.15, opex: 0.45, growth: 0.05 };
+
+const SAMPLE_DATA = {
+  accounts: [
+    { id: "a1", institution: "Chase", nickname: "Operating Checking", type: "Business Checking", last4: "4521", owner: "LLC", purpose: "Daily ops", startBalance: 8000, currentBalance: 12450, interestRate: "" },
+    { id: "a2", institution: "Ally", nickname: "Tax Savings", type: "Business Savings", last4: "9082", owner: "LLC", purpose: "Quarterly taxes", startBalance: 0, currentBalance: 4200, interestRate: "" },
+    { id: "a3", institution: "Stripe", nickname: "Merchant Balance", type: "Merchant Account (Stripe/Square/PayPal)", last4: "—", owner: "LLC", purpose: "Pending payouts", startBalance: 0, currentBalance: 880, interestRate: "" },
+  ],
+  income: [
+    { id: "i1", date: "2025-04-03", source: "Sarah M.", type: "Income: 1:1 Coaching", netReceived: 1450, frequency: "One-time", depositAccount: "Operating Checking", accountType: "Business Checking", notes: "" },
+    { id: "i2", date: "2025-04-08", source: "Group Cohort 4", type: "Income: Group Program", netReceived: 2800, frequency: "One-time", depositAccount: "Operating Checking", accountType: "Business Checking", notes: "5 enrolled" },
+    { id: "i3", date: "2025-04-12", source: "Toolkit sales", type: "Income: Digital Product", netReceived: 396, frequency: "Irregular", depositAccount: "Operating Checking", accountType: "Business Checking", notes: "" },
+    { id: "i4", date: "2025-04-19", source: "Jenny K.", type: "Income: 1:1 Coaching", netReceived: 1450, frequency: "Monthly", depositAccount: "Operating Checking", accountType: "Business Checking", notes: "" },
+    { id: "i5", date: "2025-04-22", source: "Workshop fee", type: "Income: Speaking / Workshop", netReceived: 750, frequency: "One-time", depositAccount: "Operating Checking", accountType: "Business Checking", notes: "Local mompreneur event" },
+  ],
+  expenses: [
+    { id: "e1", date: "2025-04-01", description: "Captivation Hub", amount: 297, txnType: "Expense", category: "Software & Subscriptions", account: "Operating Checking", recurring: "Y", notes: "" },
+    { id: "e2", date: "2025-04-02", description: "Kajabi", amount: 199, txnType: "Expense", category: "Software & Subscriptions", account: "Operating Checking", recurring: "Y", notes: "" },
+    { id: "e3", date: "2025-04-05", description: "Meta Ads", amount: 412, txnType: "Expense", category: "Advertising & Marketing", account: "Operating Checking", recurring: "N", notes: "Beta launch test" },
+    { id: "e4", date: "2025-04-07", description: "VA — Maria", amount: 600, txnType: "Expense", category: "Contractors & Freelancers", account: "Operating Checking", recurring: "Y", notes: "10 hrs" },
+    { id: "e5", date: "2025-04-10", description: "Canva Pro", amount: 15, txnType: "Expense", category: "Software & Subscriptions", account: "Operating Checking", recurring: "Y", notes: "" },
+    { id: "e6", date: "2025-04-12", description: "Stripe fees", amount: 88, txnType: "Expense", category: "Merchant/Processing Fees", account: "Operating Checking", recurring: "Y", notes: "" },
+    { id: "e7", date: "2025-04-15", description: "Bookkeeper", amount: 250, txnType: "Expense", category: "Professional Services (Legal/Accounting)", account: "Operating Checking", recurring: "Y", notes: "" },
+    { id: "e8", date: "2025-04-18", description: "Lunch w/ podcast guest", amount: 42, txnType: "Expense", category: "Business Meals", account: "Operating Checking", recurring: "N", notes: "" },
+    { id: "e9", date: "2025-04-22", description: "Loom Pro", amount: 12, txnType: "Expense", category: "Software & Subscriptions", account: "Operating Checking", recurring: "Y", notes: "" },
+    { id: "e10", date: "2025-04-25", description: "Convertkit", amount: 79, txnType: "Expense", category: "Software & Subscriptions", account: "Operating Checking", recurring: "Y", notes: "" },
+    { id: "i1", date: "2025-04-03", description: "Sarah M. payment", amount: 1450, txnType: "Income", category: "", account: "Operating Checking", recurring: "N", notes: "" },
+    { id: "i2", date: "2025-04-08", description: "Group cohort", amount: 2800, txnType: "Income", category: "", account: "Operating Checking", recurring: "N", notes: "" },
+  ],
+  pricingOffers: [
+    { id: "p1", name: "1:1 Coaching (3-mo)", price: 4500, cogs: 0, laborCost: 0, hours: 24, targetHourly: 200 },
+    { id: "p2", name: "Group Program (12-wk)", price: 2200, cogs: 0, laborCost: 250, hours: 18, targetHourly: 200 },
+    { id: "p3", name: "Toolkit (digital)", price: 99, cogs: 0, laborCost: 0, hours: 0.25, targetHourly: 200 },
+  ],
+  goals: [
+    { id: "g1", name: "Build 3-month cushion", type: "Emergency / Cushion Fund", priority: 1, target: 18000, current: 4200, monthlyContrib: 800, targetDate: "2026-04-01", notes: "" },
+    { id: "g2", name: "Pay yourself raise", type: "Pay Yourself Raise", priority: 2, target: 7500, current: 4500, monthlyContrib: 0, targetDate: "2025-12-01", notes: "Monthly target" },
+  ],
+  debts: [
+    { id: "d1", lender: "Chase", nickname: "Business CC", type: "Business Credit Card", balance: 2400, rate: 0.219, minPayment: 75, dueDate: "15", term: "", notes: "Pay in full when possible" },
+  ],
+  payYourself: { percentages: { ...DEFAULT_PAY_PCT }, revenueOverride: null },
+  monthlyGoals: { "2025-04-01": 7500, "2025-05-01": 9000, "2025-06-01": 10000 },
+  rhythmCheckmarks: {},
+  selectedMonth: "2025-04-01",
+  setup: { businessName: "Demo Business", startMonth: "2025-01-01", completedOnboarding: true },
+  weeklyNotes: {},
+};
+
+const EMPTY_STATE = {
+  setup: { businessName: "", startMonth: new Date().toISOString().slice(0, 7) + "-01", completedOnboarding: false },
+  accounts: [], income: [], expenses: [], pricingOffers: [], goals: [], debts: [],
+  payYourself: { percentages: { ...DEFAULT_PAY_PCT }, revenueOverride: null },
+  monthlyGoals: {}, rhythmCheckmarks: {}, weeklyNotes: {},
+  selectedMonth: new Date().toISOString().slice(0, 7) + "-01",
+};
+
+// -------------------- STORAGE --------------------
+
+const STORAGE_KEY = "cfomom:state:v1";
+
+async function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) { /* not yet set */ }
+  return EMPTY_STATE;
+}
+
+async function saveState(state) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  catch (e) { console.error("Save failed:", e); }
+}
+
+// -------------------- REDUCER --------------------
+
+function reducer(state, action) {
+  switch (action.type) {
+    case "HYDRATE": return action.payload;
+    case "RESET": return { ...EMPTY_STATE };
+    case "LOAD_SAMPLE": return { ...SAMPLE_DATA };
+    case "COMPLETE_SETUP":
+      return { ...state, setup: { ...state.setup, ...action.payload, completedOnboarding: true } };
+    case "SET_SELECTED_MONTH":
+      return { ...state, selectedMonth: action.payload };
+    case "ADD_ITEM": {
+      const list = state[action.list] || [];
+      return { ...state, [action.list]: [...list, { ...action.item, id: action.item.id || `${action.list}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}` }] };
+    }
+    case "UPDATE_ITEM": {
+      const list = state[action.list] || [];
+      return { ...state, [action.list]: list.map(it => it.id === action.id ? { ...it, ...action.patch } : it) };
+    }
+    case "DELETE_ITEM": {
+      const list = state[action.list] || [];
+      return { ...state, [action.list]: list.filter(it => it.id !== action.id) };
+    }
+    case "SET_PAY_PCT":
+      return { ...state, payYourself: { ...state.payYourself, percentages: { ...state.payYourself.percentages, ...action.patch } } };
+    case "SET_PAY_OVERRIDE":
+      return { ...state, payYourself: { ...state.payYourself, revenueOverride: action.value } };
+    case "SET_MONTHLY_GOAL":
+      return { ...state, monthlyGoals: { ...state.monthlyGoals, [action.month]: action.value } };
+    case "TOGGLE_RHYTHM":
+      return { ...state, rhythmCheckmarks: { ...state.rhythmCheckmarks, [action.key]: !state.rhythmCheckmarks[action.key] } };
+    default: return state;
+  }
+}
+
+// -------------------- HELPERS --------------------
+
+const fmt$ = (n, opts = {}) => {
+  if (n === null || n === undefined || n === "" || isNaN(n)) return opts.dash ? "—" : "$0";
+  const num = Number(n);
+  return num.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: opts.cents ? 2 : 0 });
+};
+const fmtPct = (n) => (n === null || n === undefined || n === "" || isNaN(n)) ? "—" : `${(Number(n) * 100).toFixed(1)}%`;
+const monthKey = (date) => { const d = new Date(date); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`; };
+const sameMonth = (date, monthStartIso) => date && monthKey(date) === monthStartIso;
+const fmtMonth = (iso) => { if (!iso) return ""; const d = new Date(iso + "T12:00:00"); return d.toLocaleDateString("en-US", { month: "long", year: "numeric" }); };
+const fmtMonthShort = (iso) => { if (!iso) return ""; const d = new Date(iso + "T12:00:00"); return d.toLocaleDateString("en-US", { month: "short", year: "2-digit" }); };
+const fmtDate = (iso) => { if (!iso) return ""; const d = new Date(iso + "T12:00:00"); return d.toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
+const addMonths = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setMonth(d.getMonth() + n); return monthKey(d); };
+const startOfWeekMon = (d) => { const dt = new Date(d); const day = dt.getDay(); const diff = dt.getDate() - day + (day === 0 ? -6 : 1); dt.setDate(diff); dt.setHours(0,0,0,0); return dt; };
+const isoDate = (d) => d.toISOString().slice(0, 10);
+
+// -------------------- DERIVED CALCULATIONS --------------------
+
+function useDerived(state) {
+  return useMemo(() => {
+    const sel = state.selectedMonth;
+    const incomeRows = state.income || [];
+    const expenseRows = state.expenses || [];
+
+    // Selected month aggregates
+    const monthIncome = incomeRows.filter(r => sameMonth(r.date, sel));
+    const monthExpenses = expenseRows.filter(r => r.txnType === "Expense" && sameMonth(r.date, sel));
+    const totalRevenue = monthIncome.reduce((s, r) => s + (Number(r.netReceived) || 0), 0);
+    const totalExpenses = monthExpenses.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+    const profit = totalRevenue - totalExpenses;
+    const profitMargin = totalRevenue > 0 ? profit / totalRevenue : null;
+
+    // Category breakdown
+    const categoryTotals = {};
+    EXPENSE_CATEGORIES.forEach(c => { categoryTotals[c] = 0; });
+    monthExpenses.forEach(r => { if (r.category) categoryTotals[r.category] = (categoryTotals[r.category] || 0) + (Number(r.amount) || 0); });
+
+    // 12-month summary starting from setup.startMonth
+    const start = state.setup.startMonth || sel;
+    const months = [];
+    for (let i = 0; i < 12; i++) {
+      const m = addMonths(start, i);
+      const rev = incomeRows.filter(r => sameMonth(r.date, m)).reduce((s, r) => s + (Number(r.netReceived) || 0), 0);
+      const exp = expenseRows.filter(r => r.txnType === "Expense" && sameMonth(r.date, m)).reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const goal = Number(state.monthlyGoals[m]) || 0;
+      months.push({ month: m, revenue: rev, expenses: exp, profit: rev - exp, margin: rev > 0 ? (rev - exp) / rev : null, goal, pctToGoal: goal > 0 ? rev / goal : null });
+    }
+    for (let i = 1; i < months.length; i++) {
+      months[i].growth = months[i - 1].revenue > 0 ? (months[i].revenue - months[i - 1].revenue) / months[i - 1].revenue : null;
+    }
+
+    // Average last 3 months expenses (rolling, ending at selected month)
+    const last3 = [];
+    for (let i = 0; i < 3; i++) {
+      const m = addMonths(sel, -i);
+      last3.push(expenseRows.filter(r => r.txnType === "Expense" && sameMonth(r.date, m)).reduce((s, r) => s + (Number(r.amount) || 0), 0));
+    }
+    const avg3moExpenses = last3.length ? last3.reduce((a, b) => a + b, 0) / 3 : 0;
+
+    // Revenue by offer (last 12 mo from today)
+    const today = new Date();
+    const cutoff = new Date(today); cutoff.setFullYear(cutoff.getFullYear() - 1);
+    const offerAgg = {};
+    INCOME_TYPES.forEach(t => { offerAgg[t] = { count: 0, total: 0 }; });
+    incomeRows.forEach(r => {
+      const d = new Date(r.date + "T12:00:00");
+      if (d >= cutoff && d <= today && r.type) {
+        if (!offerAgg[r.type]) offerAgg[r.type] = { count: 0, total: 0 };
+        offerAgg[r.type].count += 1;
+        offerAgg[r.type].total += Number(r.netReceived) || 0;
+      }
+    });
+    const offerTotal = Object.values(offerAgg).reduce((s, v) => s + v.total, 0);
+    const offers = Object.entries(offerAgg).map(([type, v]) => ({
+      type, count: v.count, total: v.total,
+      avg: v.count > 0 ? v.total / v.count : 0,
+      pct: offerTotal > 0 ? v.total / offerTotal : 0,
+    })).sort((a, b) => b.total - a.total);
+
+    // Recurring expense leaks
+    const recurringMap = {};
+    expenseRows.filter(r => r.txnType === "Expense" && r.recurring === "Y").forEach(r => {
+      const key = r.description || "(unlabeled)";
+      if (!recurringMap[key]) recurringMap[key] = { description: key, category: r.category, lastAmount: 0, count: 0, lastDate: "" };
+      recurringMap[key].count += 1;
+      if (!recurringMap[key].lastDate || r.date > recurringMap[key].lastDate) {
+        recurringMap[key].lastDate = r.date;
+        recurringMap[key].lastAmount = Number(r.amount) || 0;
+      }
+    });
+    const leaks = Object.values(recurringMap).sort((a, b) => b.lastAmount - a.lastAmount);
+    const annualLeak = leaks.reduce((s, r) => s + r.lastAmount * 12, 0);
+
+    // Cash on hand
+    const cashOnHand = (state.accounts || []).filter(a => !["Business Credit Card", "Business Loan", "Line of Credit", "SBA Loan", "Equipment Loan"].includes(a.type)).reduce((s, a) => s + (Number(a.currentBalance) || 0), 0);
+    const ownerPayMonthly = ((Number(state.payYourself.revenueOverride) || totalRevenue) * (state.payYourself.percentages.ownerPay || 0));
+    const trueMonthlyBurn = avg3moExpenses + ownerPayMonthly;
+    const runwayMonths = trueMonthlyBurn > 0 ? cashOnHand / trueMonthlyBurn : null;
+
+    // Pay yourself buckets (based on selected month revenue or override)
+    const payRev = state.payYourself.revenueOverride !== null && state.payYourself.revenueOverride !== "" ? Number(state.payYourself.revenueOverride) : totalRevenue;
+    const buckets = Object.entries(state.payYourself.percentages).map(([k, v]) => ({ key: k, pct: v, amount: payRev * v }));
+
+    // Weekly tracker (next 12 weeks starting last Monday)
+    const weeks = [];
+    const wkStart = startOfWeekMon(new Date());
+    wkStart.setDate(wkStart.getDate() - 56); // 8 weeks back
+    for (let i = 0; i < 16; i++) {
+      const ws = new Date(wkStart); ws.setDate(ws.getDate() + i * 7);
+      const we = new Date(ws); we.setDate(we.getDate() + 7);
+      const wsIso = isoDate(ws);
+      const weIso = isoDate(we);
+      const rev = incomeRows.filter(r => r.date >= wsIso && r.date < weIso).reduce((s, r) => s + (Number(r.netReceived) || 0), 0);
+      const exp = expenseRows.filter(r => r.txnType === "Expense" && r.date >= wsIso && r.date < weIso).reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      weeks.push({ start: wsIso, revenue: rev, expenses: exp, profit: rev - exp });
+    }
+
+    // Total business debt
+    const totalDebt = (state.debts || []).reduce((s, d) => s + (Number(d.balance) || 0), 0);
+
+    return {
+      totalRevenue, totalExpenses, profit, profitMargin,
+      categoryTotals, months, avg3moExpenses,
+      offers, offerTotal, leaks, annualLeak,
+      cashOnHand, ownerPayMonthly, trueMonthlyBurn, runwayMonths,
+      buckets, payRev, weeks, totalDebt,
+    };
+  }, [state]);
+}
+
+// -------------------- BRAND STYLES --------------------
+
+const BrandStyles = () => (
+  <style>{`
+    .cfo-app { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #2A3328; background: #FAF8F4; }
+    .cfo-app * { -webkit-font-smoothing: antialiased; }
+    .cfo-display { font-family: 'Fraunces', Georgia, serif; font-optical-sizing: auto; letter-spacing: -0.02em; }
+    .cfo-num { font-family: 'Fraunces', Georgia, serif; font-variant-numeric: tabular-nums; letter-spacing: -0.025em; }
+    .cfo-mono { font-variant-numeric: tabular-nums; }
+    .cfo-eyebrow { font-size: 0.7rem; letter-spacing: 0.18em; text-transform: uppercase; font-weight: 600; color: #6B7568; }
+    .cfo-card { background: #fff; border: 1px solid #E8E4DC; border-radius: 14px; }
+    .cfo-card-soft { background: #fff; border: 1px solid #EFE9DD; border-radius: 14px; box-shadow: 0 1px 0 rgba(120,110,90,0.04); }
+    .cfo-input { width: 100%; background: #fff; border: 1px solid #E0DACB; border-radius: 8px; padding: 0.55rem 0.7rem; font-size: 0.92rem; color: #2A3328; transition: all 0.15s ease; }
+    .cfo-input:focus { outline: none; border-color: #87A38C; box-shadow: 0 0 0 3px rgba(135,163,140,0.15); }
+    .cfo-label { display: block; font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: #6B7568; font-weight: 600; margin-bottom: 0.3rem; }
+    .cfo-btn { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; font-size: 0.88rem; padding: 0.55rem 1rem; border-radius: 8px; transition: all 0.15s ease; cursor: pointer; border: 1px solid transparent; }
+    .cfo-btn:disabled { opacity: 0.4; cursor: not-allowed; background: #D8D2C2 !important; color: #6B7568 !important; }
+    .cfo-btn:disabled:hover { background: #D8D2C2 !important; }
+    .cfo-btn-primary { background: #5F7A66; color: #fff; }
+    .cfo-btn-primary:hover { background: #4F6856; }
+    .cfo-btn-gold { background: #B8935A; color: #fff; }
+    .cfo-btn-gold:hover { background: #A07F4B; }
+    .cfo-btn-ghost { background: transparent; color: #2A3328; border-color: #E0DACB; }
+    .cfo-btn-ghost:hover { background: #F2EDE0; border-color: #C9C0AB; }
+    .cfo-btn-danger-ghost { background: transparent; color: #B85450; border-color: #E8C7C5; }
+    .cfo-btn-danger-ghost:hover { background: #FBF2F1; }
+    .cfo-link { color: #5F7A66; font-weight: 600; cursor: pointer; }
+    .cfo-link:hover { text-decoration: underline; }
+    .cfo-divider { height: 1px; background: linear-gradient(90deg, transparent, #E0DACB, transparent); }
+    .cfo-pill { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; padding: 0.2rem 0.55rem; border-radius: 999px; font-weight: 600; }
+    .cfo-pill-sage { background: #EAF0EB; color: #4F6856; }
+    .cfo-pill-gold { background: #F5EBD8; color: #8C6A33; }
+    .cfo-pill-rose { background: #FBE9E8; color: #9B433F; }
+    .cfo-pill-neutral { background: #F2EDE0; color: #6B7568; }
+    .cfo-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    .cfo-table thead th { text-align: left; font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: #6B7568; font-weight: 600; padding: 0.7rem 0.8rem; border-bottom: 1px solid #E8E4DC; background: #FBF8F1; }
+    .cfo-table tbody td { padding: 0.75rem 0.8rem; border-bottom: 1px solid #F0EBDF; vertical-align: middle; }
+    .cfo-table tbody tr:hover { background: #FBF8F1; }
+    .cfo-table tbody tr:last-child td { border-bottom: none; }
+    .cfo-num-pos { color: #4F6856; }
+    .cfo-num-neg { color: #B85450; }
+    .cfo-num-muted { color: #6B7568; }
+    .cfo-bar-track { background: #F0EBDF; border-radius: 999px; height: 6px; overflow: hidden; }
+    .cfo-bar-fill { height: 100%; background: linear-gradient(90deg, #87A38C, #5F7A66); border-radius: 999px; transition: width 0.4s ease; }
+    .cfo-bar-fill-gold { background: linear-gradient(90deg, #D4B987, #B8935A); }
+    .cfo-nav-item { display: flex; align-items: center; gap: 0.7rem; padding: 0.55rem 0.85rem; font-size: 0.9rem; border-radius: 8px; color: #4A5447; cursor: pointer; transition: all 0.12s ease; font-weight: 500; }
+    .cfo-nav-item:hover { background: #F2EDE0; color: #2A3328; }
+    .cfo-nav-item.active { background: #EAF0EB; color: #2A3328; font-weight: 600; }
+    .cfo-nav-item.active svg { color: #5F7A66; }
+    .cfo-nav-group-label { font-size: 0.65rem; letter-spacing: 0.16em; text-transform: uppercase; color: #9A957F; font-weight: 700; padding: 0.5rem 0.85rem; margin-top: 0.4rem; }
+    .cfo-hero-card { background: linear-gradient(135deg, #fff 0%, #FBF8F1 100%); border: 1px solid #E8E4DC; border-radius: 18px; position: relative; overflow: hidden; }
+    .cfo-hero-card::before { content: ''; position: absolute; top: -30px; right: -30px; width: 120px; height: 120px; background: radial-gradient(circle, rgba(184,147,90,0.1) 0%, transparent 70%); pointer-events: none; }
+    .cfo-modal-overlay { position: fixed; inset: 0; background: rgba(42,51,40,0.4); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 1rem; }
+    .cfo-modal { background: #FAF8F4; border-radius: 16px; max-width: 560px; width: 100%; max-height: 90vh; overflow-y: auto; border: 1px solid #E8E4DC; }
+    .cfo-checkbox { width: 18px; height: 18px; border: 1.5px solid #C9C0AB; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.12s ease; flex-shrink: 0; }
+    .cfo-checkbox.checked { background: #5F7A66; border-color: #5F7A66; }
+    .cfo-checkbox.checked svg { color: #fff; }
+    .cfo-tab-btn { padding: 0.5rem 0.9rem; font-size: 0.85rem; font-weight: 600; border-radius: 8px; cursor: pointer; transition: all 0.12s ease; color: #6B7568; }
+    .cfo-tab-btn.active { background: #2A3328; color: #fff; }
+    .cfo-tab-btn:not(.active):hover { background: #F2EDE0; color: #2A3328; }
+    @keyframes cfo-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .cfo-fade { animation: cfo-fade 0.3s ease; }
+  `}</style>
+);
+
+// -------------------- ATOMIC UI --------------------
+
+function Field({ label, children, hint, span }) {
+  return (
+    <div style={{ gridColumn: span ? `span ${span}` : undefined }}>
+      <label className="cfo-label">{label}</label>
+      {children}
+      {hint && <p className="text-xs mt-1" style={{ color: "#9A957F" }}>{hint}</p>}
+    </div>
+  );
+}
+
+function Modal({ open, onClose, title, children, footer }) {
+  if (!open) return null;
+  return (
+    <div className="cfo-modal-overlay" onClick={onClose}>
+      <div className="cfo-modal cfo-fade" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between p-5 border-b" style={{ borderColor: "#E8E4DC" }}>
+          <h3 className="cfo-display text-xl" style={{ fontWeight: 500 }}>{title}</h3>
+          <button onClick={onClose} className="p-1.5 rounded-md hover:bg-stone-100"><X size={18} /></button>
+        </div>
+        <div className="p-5">{children}</div>
+        {footer && <div className="p-5 border-t flex justify-end gap-2" style={{ borderColor: "#E8E4DC" }}>{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+function ConfirmDelete({ open, onClose, onConfirm, label }) {
+  return (
+    <Modal open={open} onClose={onClose} title="Delete this entry?"
+      footer={<>
+        <button className="cfo-btn cfo-btn-ghost" onClick={onClose}>Cancel</button>
+        <button className="cfo-btn" style={{ background: "#B85450", color: "#fff" }} onClick={onConfirm}>Delete</button>
+      </>}>
+      <p className="text-sm">Are you sure you want to delete <strong>{label || "this"}</strong>? This can't be undone.</p>
+    </Modal>
+  );
+}
+
+function EmptyState({ icon: Icon, title, body, action }) {
+  return (
+    <div className="cfo-card-soft p-12 text-center">
+      <div className="inline-flex items-center justify-center w-14 h-14 rounded-full mb-4" style={{ background: "#EAF0EB" }}>
+        <Icon size={24} style={{ color: "#5F7A66" }} />
+      </div>
+      <h3 className="cfo-display text-xl mb-2" style={{ fontWeight: 500 }}>{title}</h3>
+      <p className="text-sm max-w-md mx-auto mb-5" style={{ color: "#6B7568" }}>{body}</p>
+      {action}
+    </div>
+  );
+}
+
+function PageHeader({ eyebrow, title, subtitle, action }) {
+  return (
+    <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-7">
+      <div>
+        <div className="cfo-eyebrow mb-2">{eyebrow}</div>
+        <h1 className="cfo-display text-3xl md:text-4xl" style={{ fontWeight: 400, lineHeight: 1.05 }}>{title}</h1>
+        {subtitle && <p className="text-sm mt-2 max-w-2xl" style={{ color: "#6B7568" }}>{subtitle}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+// -------------------- WELCOME / SETUP --------------------
+
+function WelcomeScreen({ onComplete, onLoadSample }) {
+  const [businessName, setBusinessName] = useState("");
+  const [startMonth, setStartMonth] = useState(new Date().toISOString().slice(0, 7));
+  return (
+    <div className="cfo-app min-h-screen flex items-center justify-center p-6">
+      <BrandStyles />
+      <div className="max-w-2xl w-full">
+        <div className="text-center mb-10">
+          <div className="inline-flex items-center gap-2 cfo-eyebrow mb-4">
+            <Sparkles size={14} style={{ color: "#B8935A" }} /> Welcome to CFO Mom
+          </div>
+          <h1 className="cfo-display text-5xl mb-4" style={{ fontWeight: 400, lineHeight: 1.05 }}>
+            Let's give your business <em style={{ color: "#5F7A66" }}>financial clarity.</em>
+          </h1>
+          <p className="text-base max-w-md mx-auto" style={{ color: "#6B7568" }}>
+            In a few minutes you'll see your three core numbers: what came in, what went out, what's actually left.
+          </p>
+        </div>
+        <div className="cfo-card-soft p-7">
+          <div className="space-y-5">
+            <Field label="Business Name">
+              <input className="cfo-input" placeholder="e.g., Bright Path Coaching" value={businessName} onChange={e => setBusinessName(e.target.value)} />
+            </Field>
+            <Field label="Start month for your numbers" hint="We'll show 12 months from this point forward.">
+              <input type="month" className="cfo-input" value={startMonth} onChange={e => setStartMonth(e.target.value)} />
+            </Field>
+            <div className="cfo-divider" />
+            <div className="flex flex-col sm:flex-row gap-3">
+              <button className="cfo-btn cfo-btn-primary flex-1 justify-center"
+                onClick={() => onComplete({ businessName: businessName || "My Business", startMonth: startMonth + "-01" })}>
+                Start fresh <ArrowUpRight size={16} />
+              </button>
+              <button className="cfo-btn cfo-btn-ghost flex-1 justify-center" onClick={onLoadSample}>
+                Try with sample data <Sparkles size={14} />
+              </button>
+            </div>
+          </div>
+        </div>
+        <p className="text-xs text-center mt-6" style={{ color: "#9A957F" }}>
+          Your data is saved privately to your account and stays with you between visits.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// -------------------- DASHBOARD --------------------
+
+function Dashboard({ state, derived, dispatch, navigate }) {
+  const recentIncome = [...(state.income || [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+  const recentExpenses = [...(state.expenses || [])].filter(e => e.txnType === "Expense").sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+  const topCategory = Object.entries(derived.categoryTotals).sort((a, b) => b[1] - a[1])[0];
+  const topOffer = derived.offers[0];
+
+  return (
+    <div className="cfo-fade">
+      <PageHeader
+        eyebrow="The 3 Core Numbers"
+        title={<>Your weekly <em style={{ color: "#5F7A66" }}>CEO dashboard</em></>}
+        subtitle="Every CFO Mom can answer these three questions in five seconds. Check this every Monday morning."
+        action={
+          <div>
+            <label className="cfo-label">Selected Month</label>
+            <select className="cfo-input" style={{ minWidth: 180 }} value={state.selectedMonth}
+              onChange={e => dispatch({ type: "SET_SELECTED_MONTH", payload: e.target.value })}>
+              {derived.months.map(m => <option key={m.month} value={m.month}>{fmtMonth(m.month)}</option>)}
+            </select>
+          </div>
+        }
+      />
+
+      {/* Hero stat row */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+        <div className="cfo-hero-card p-7">
+          <div className="flex items-center gap-2 mb-4">
+            <div className="cfo-eyebrow">1 · Revenue</div>
+            <ArrowUpRight size={14} style={{ color: "#5F7A66" }} />
+          </div>
+          <div className="cfo-num text-5xl mb-1" style={{ fontWeight: 400, color: "#2A3328" }}>{fmt$(derived.totalRevenue)}</div>
+          <p className="text-xs" style={{ color: "#6B7568" }}>What came IN this month.</p>
+        </div>
+        <div className="cfo-hero-card p-7">
+          <div className="flex items-center gap-2 mb-4">
+            <div className="cfo-eyebrow">2 · Expenses</div>
+            <ArrowDownRight size={14} style={{ color: "#B85450" }} />
+          </div>
+          <div className="cfo-num text-5xl mb-1" style={{ fontWeight: 400 }}>{fmt$(derived.totalExpenses)}</div>
+          <p className="text-xs" style={{ color: "#6B7568" }}>What went OUT to run the business.</p>
+        </div>
+        <div className="cfo-hero-card p-7" style={{ background: "linear-gradient(135deg, #EAF0EB 0%, #F5EBD8 100%)" }}>
+          <div className="flex items-center gap-2 mb-4">
+            <div className="cfo-eyebrow">3 · Profit</div>
+            <Heart size={14} style={{ color: "#B8935A" }} />
+          </div>
+          <div className="cfo-num text-5xl mb-1" style={{ fontWeight: 500, color: derived.profit >= 0 ? "#4F6856" : "#B85450" }}>{fmt$(derived.profit)}</div>
+          <p className="text-xs" style={{ color: "#6B7568" }}>
+            {derived.profitMargin !== null ? `${fmtPct(derived.profitMargin)} margin · ` : ""}
+            What's actually left.
+          </p>
+        </div>
+      </div>
+
+      {/* Mid-section: quick stats */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <QuickStat label="Cash on hand" value={fmt$(derived.cashOnHand)} hint={`across ${(state.accounts || []).length} accounts`} onClick={() => navigate("cushion")} />
+        <QuickStat label="Runway" value={derived.runwayMonths !== null ? `${derived.runwayMonths.toFixed(1)} mo` : "—"} hint={derived.runwayMonths >= 3 ? "Healthy buffer" : "Build cushion"} accent={derived.runwayMonths >= 3 ? "sage" : "gold"} onClick={() => navigate("cushion")} />
+        <QuickStat label="Top expense" value={topCategory && topCategory[1] > 0 ? fmt$(topCategory[1]) : "—"} hint={topCategory && topCategory[1] > 0 ? topCategory[0] : "No expenses yet"} onClick={() => navigate("monthly")} />
+        <QuickStat label="Top offer" value={topOffer && topOffer.total > 0 ? fmt$(topOffer.total) : "—"} hint={topOffer && topOffer.total > 0 ? topOffer.type.replace("Income: ", "") : "Log an income"} onClick={() => navigate("offers")} />
+      </div>
+
+      {/* Two-col layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* Pay yourself preview */}
+        <div className="cfo-card-soft p-6 lg:col-span-1">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="cfo-display text-lg" style={{ fontWeight: 500 }}>Pay Yourself</h3>
+            <button className="cfo-link text-xs" onClick={() => navigate("payself")}>Configure →</button>
+          </div>
+          <div className="cfo-num text-2xl mb-1">{fmt$(derived.buckets.find(b => b.key === "ownerPay")?.amount || 0)}</div>
+          <p className="text-xs mb-4" style={{ color: "#6B7568" }}>Owner pay this month, based on {fmt$(derived.payRev)} revenue.</p>
+          <div className="space-y-2.5">
+            {derived.buckets.map(b => (
+              <div key={b.key}>
+                <div className="flex justify-between text-xs mb-1">
+                  <span style={{ color: "#6B7568" }}>{labelForBucket(b.key)}</span>
+                  <span className="cfo-mono">{fmt$(b.amount)} · {(b.pct * 100).toFixed(0)}%</span>
+                </div>
+                <div className="cfo-bar-track">
+                  <div className={b.key === "ownerPay" ? "cfo-bar-fill cfo-bar-fill-gold" : "cfo-bar-fill"} style={{ width: `${b.pct * 100}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Recent income */}
+        <div className="cfo-card-soft p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="cfo-display text-lg" style={{ fontWeight: 500 }}>Recent income</h3>
+            <button className="cfo-link text-xs" onClick={() => navigate("income")}>View all →</button>
+          </div>
+          {recentIncome.length === 0 ? (
+            <p className="text-sm" style={{ color: "#9A957F" }}>No income logged yet.</p>
+          ) : (
+            <div className="space-y-3">
+              {recentIncome.map(r => (
+                <div key={r.id} className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold truncate">{r.source}</div>
+                    <div className="text-xs truncate" style={{ color: "#9A957F" }}>{(r.type || "").replace("Income: ", "")} · {fmtDate(r.date)}</div>
+                  </div>
+                  <div className="cfo-num text-base cfo-num-pos shrink-0">+{fmt$(r.netReceived)}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Recent expenses */}
+        <div className="cfo-card-soft p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="cfo-display text-lg" style={{ fontWeight: 500 }}>Recent expenses</h3>
+            <button className="cfo-link text-xs" onClick={() => navigate("expenses")}>View all →</button>
+          </div>
+          {recentExpenses.length === 0 ? (
+            <p className="text-sm" style={{ color: "#9A957F" }}>No expenses logged yet.</p>
+          ) : (
+            <div className="space-y-3">
+              {recentExpenses.map(r => (
+                <div key={r.id} className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold truncate">{r.description}</div>
+                    <div className="text-xs truncate" style={{ color: "#9A957F" }}>{r.category || "Uncategorized"} · {fmtDate(r.date)}</div>
+                  </div>
+                  <div className="cfo-num text-base cfo-num-neg shrink-0">-{fmt$(r.amount)}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function labelForBucket(k) {
+  return { ownerPay: "Owner Pay", profit: "Profit Reserve", tax: "Tax Savings", opex: "Operating Expenses", growth: "Reinvestment / Growth" }[k] || k;
+}
+
+function QuickStat({ label, value, hint, accent, onClick }) {
+  return (
+    <button onClick={onClick} className="cfo-card-soft p-5 text-left transition hover:shadow-sm" style={{ cursor: onClick ? "pointer" : "default" }}>
+      <div className="cfo-eyebrow mb-2">{label}</div>
+      <div className="cfo-num text-2xl mb-1" style={{ fontWeight: 500, color: accent === "gold" ? "#B8935A" : "#2A3328" }}>{value}</div>
+      <div className="text-xs" style={{ color: "#6B7568" }}>{hint}</div>
+    </button>
+  );
+}
+
+// -------------------- INCOME LOG --------------------
+
+function IncomeLog({ state, dispatch }) {
+  const [editing, setEditing] = useState(null);
+  const [search, setSearch] = useState("");
+  const [filterType, setFilterType] = useState("");
+  const [confirmId, setConfirmId] = useState(null);
+
+  const rows = (state.income || []).filter(r =>
+    (!search || (r.source || "").toLowerCase().includes(search.toLowerCase()) || (r.notes || "").toLowerCase().includes(search.toLowerCase())) &&
+    (!filterType || r.type === filterType)
+  ).sort((a, b) => b.date.localeCompare(a.date));
+
+  const total = rows.reduce((s, r) => s + (Number(r.netReceived) || 0), 0);
+
+  return (
+    <div className="cfo-fade">
+      <PageHeader
+        eyebrow="Money In"
+        title="Income Log"
+        subtitle="Log every client payment, deposit, and other revenue. Enter NET amounts received into your bank — not gross invoiced."
+        action={
+          <button className="cfo-btn cfo-btn-primary" onClick={() => setEditing({ date: new Date().toISOString().slice(0, 10), source: "", type: "", netReceived: "", frequency: "One-time", depositAccount: "", accountType: "", notes: "" })}>
+            <PlusCircle size={16} /> Log Income
+          </button>
+        }
+      />
+
+      <div className="flex flex-col sm:flex-row gap-3 mb-5">
+        <div className="relative flex-1">
+          <Search size={16} style={{ position: "absolute", left: 12, top: 12, color: "#9A957F" }} />
+          <input className="cfo-input" style={{ paddingLeft: 36 }} placeholder="Search source or note..." value={search} onChange={e => setSearch(e.target.value)} />
+        </div>
+        <select className="cfo-input sm:w-64" value={filterType} onChange={e => setFilterType(e.target.value)}>
+          <option value="">All income types</option>
+          {INCOME_TYPES.map(t => <option key={t} value={t}>{t.replace("Income: ", "")}</option>)}
+        </select>
+      </div>
+
+      <div className="cfo-card-soft mb-5">
+        <div className="px-5 py-3 flex items-center justify-between border-b" style={{ borderColor: "#F0EBDF" }}>
+          <span className="cfo-eyebrow">{rows.length} {rows.length === 1 ? "entry" : "entries"}</span>
+          <span className="cfo-num text-base cfo-num-pos">Total {fmt$(total)}</span>
+        </div>
+        {rows.length === 0 ? (
+          <div className="p-12 text-center">
+            <div className="inline-flex items-center justify-center w-12 h-12 rounded-full mb-3" style={{ background: "#EAF0EB" }}>
+              <Banknote size={20} style={{ color: "#5F7A66" }} />
+            </div>
+            <p className="text-sm" style={{ color: "#6B7568" }}>No income logged yet. Log your first deposit to get started.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="cfo-table">
+              <thead>
+                <tr>
+                  <th>Date</th><th>Source / Client</th><th>Type</th><th>Frequency</th><th>Deposit</th><th style={{ textAlign: "right" }}>Net Received</th><th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(r => (
+                  <tr key={r.id}>
+                    <td className="cfo-mono text-sm" style={{ color: "#6B7568" }}>{fmtDate(r.date)}</td>
+                    <td><div className="font-semibold">{r.source}</div>{r.notes && <div className="text-xs mt-0.5" style={{ color: "#9A957F" }}>{r.notes}</div>}</td>
+                    <td><span className="cfo-pill cfo-pill-sage">{(r.type || "").replace("Income: ", "")}</span></td>
+                    <td className="text-sm" style={{ color: "#6B7568" }}>{r.frequency}</td>
+                    <td className="text-sm" style={{ color: "#6B7568" }}>{r.depositAccount}</td>
+                    <td className="cfo-num text-base cfo-num-pos" style={{ textAlign: "right" }}>+{fmt$(r.netReceived)}</td>
+                    <td>
+                      <div className="flex justify-end gap-1">
+                        <button onClick={() => setEditing(r)} className="p-1.5 rounded hover:bg-stone-100" title="Edit"><Edit3 size={14} style={{ color: "#6B7568" }} /></button>
+                        <button onClick={() => setConfirmId(r.id)} className="p-1.5 rounded hover:bg-stone-100" title="Delete"><Trash2 size={14} style={{ color: "#B85450" }} /></button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {editing && <IncomeEditor item={editing} accounts={state.accounts || []} onClose={() => setEditing(null)}
+        onSave={(data) => { if (data.id) dispatch({ type: "UPDATE_ITEM", list: "income", id: data.id, patch: data }); else dispatch({ type: "ADD_ITEM", list: "income", item: data }); setEditing(null); }} />}
+      <ConfirmDelete open={!!confirmId} onClose={() => setConfirmId(null)} onConfirm={() => { dispatch({ type: "DELETE_ITEM", list: "income", id: confirmId }); setConfirmId(null); }} label="this income entry" />
+    </div>
+  );
+}
+
+function IncomeEditor({ item, accounts, onClose, onSave }) {
+  const [form, setForm] = useState(item);
+  const update = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const valid = form.date && form.source && form.netReceived !== "";
+  const missing = [];
+  if (!form.date) missing.push("Date");
+  if (!form.source) missing.push("Source/Client");
+  if (form.netReceived === "") missing.push("Net Received");
+
+  return (
+    <Modal open onClose={onClose} title={item.id ? "Edit income entry" : "Log new income"}
+      footer={<>
+        {!valid && <span className="text-xs mr-auto self-center" style={{ color: "#9A957F" }}>Need: {missing.join(", ")}</span>}
+        <button className="cfo-btn cfo-btn-ghost" onClick={onClose}>Cancel</button>
+        <button className="cfo-btn cfo-btn-primary" disabled={!valid} onClick={() => valid && onSave(form)}>Save</button>
+      </>}>
+      <div className="grid grid-cols-2 gap-4">
+        <Field label="Date Received *"><input type="date" className="cfo-input" value={form.date} onChange={e => update("date", e.target.value)} /></Field>
+        <Field label="Net Received ($) *" hint="Amount that landed in your bank">
+          <input type="number" step="0.01" className="cfo-input" value={form.netReceived} onChange={e => update("netReceived", e.target.value)} />
+        </Field>
+        <Field label="Source / Client *" span={2}>
+          <input className="cfo-input" placeholder="e.g., Sarah M. or Toolkit sales" value={form.source} onChange={e => update("source", e.target.value)} />
+        </Field>
+        <Field label="Income Type" hint="Optional — needed for Revenue by Offer view">
+          <select className="cfo-input" value={form.type} onChange={e => update("type", e.target.value)}>
+            <option value="">— Select —</option>
+            {INCOME_TYPES.map(t => <option key={t} value={t}>{t.replace("Income: ", "")}</option>)}
+          </select>
+        </Field>
+        <Field label="Frequency">
+          <select className="cfo-input" value={form.frequency} onChange={e => update("frequency", e.target.value)}>
+            {FREQUENCIES.map(t => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </Field>
+        <Field label="Deposit Account">
+          <select className="cfo-input" value={form.depositAccount} onChange={e => update("depositAccount", e.target.value)}>
+            <option value="">— Select —</option>
+            {accounts.map(a => <option key={a.id} value={a.nickname}>{a.nickname}</option>)}
+          </select>
+        </Field>
+        <Field label="Account Type">
+          <select className="cfo-input" value={form.accountType} onChange={e => update("accountType", e.target.value)}>
+            <option value="">— Select —</option>
+            {ACCOUNT_TYPES.map(a => <option key={a} value={a}>{a}</option>)}
+          </select>
+        </Field>
+        <Field label="Notes" span={2}>
+          <input className="cfo-input" placeholder="Optional" value={form.notes} onChange={e => update("notes", e.target.value)} />
+        </Field>
+      </div>
+    </Modal>
+  );
+}
+
+// -------------------- EXPENSES (Categorized Spending) --------------------
+
+function ExpenseLog({ state, dispatch }) {
+  const [editing, setEditing] = useState(null);
+  const [search, setSearch] = useState("");
+  const [filterCat, setFilterCat] = useState("");
+  const [filterType, setFilterType] = useState("Expense");
+  const [confirmId, setConfirmId] = useState(null);
+
+  const rows = (state.expenses || []).filter(r =>
+    (!search || (r.description || "").toLowerCase().includes(search.toLowerCase()) || (r.notes || "").toLowerCase().includes(search.toLowerCase())) &&
+    (!filterCat || r.category === filterCat) &&
+    (!filterType || r.txnType === filterType)
+  ).sort((a, b) => b.date.localeCompare(a.date));
+
+  const total = rows.filter(r => r.txnType === "Expense").reduce((s, r) => s + (Number(r.amount) || 0), 0);
+
+  return (
+    <div className="cfo-fade">
+      <PageHeader
+        eyebrow="Money Out"
+        title="Categorized Spending"
+        subtitle="Categorize every business expense. Flag recurring items so you can see your true fixed overhead. This powers your Monthly Summary and Profit Snapshot."
+        action={
+          <button className="cfo-btn cfo-btn-primary" onClick={() => setEditing({ date: new Date().toISOString().slice(0, 10), description: "", amount: "", txnType: "Expense", category: "", account: "", recurring: "N", notes: "" })}>
+            <PlusCircle size={16} /> Log Expense
+          </button>
+        }
+      />
+
+      <div className="flex flex-col md:flex-row gap-3 mb-5">
+        <div className="relative flex-1">
+          <Search size={16} style={{ position: "absolute", left: 12, top: 12, color: "#9A957F" }} />
+          <input className="cfo-input" style={{ paddingLeft: 36 }} placeholder="Search vendor or note..." value={search} onChange={e => setSearch(e.target.value)} />
+        </div>
+        <select className="cfo-input md:w-44" value={filterType} onChange={e => setFilterType(e.target.value)}>
+          <option value="">All types</option>
+          {TXN_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+        </select>
+        <select className="cfo-input md:w-64" value={filterCat} onChange={e => setFilterCat(e.target.value)}>
+          <option value="">All categories</option>
+          {EXPENSE_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </div>
+
+      <div className="cfo-card-soft">
+        <div className="px-5 py-3 flex items-center justify-between border-b" style={{ borderColor: "#F0EBDF" }}>
+          <span className="cfo-eyebrow">{rows.length} {rows.length === 1 ? "entry" : "entries"}</span>
+          <span className="cfo-num text-base cfo-num-neg">Total {fmt$(total)}</span>
+        </div>
+        {rows.length === 0 ? (
+          <div className="p-12 text-center">
+            <div className="inline-flex items-center justify-center w-12 h-12 rounded-full mb-3" style={{ background: "#FBE9E8" }}>
+              <Receipt size={20} style={{ color: "#B85450" }} />
+            </div>
+            <p className="text-sm" style={{ color: "#6B7568" }}>No spending logged yet. Log your first expense to start.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="cfo-table">
+              <thead>
+                <tr>
+                  <th>Date</th><th>Vendor</th><th>Category</th><th>Type</th><th>Recurring</th><th style={{ textAlign: "right" }}>Amount</th><th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(r => (
+                  <tr key={r.id}>
+                    <td className="cfo-mono text-sm" style={{ color: "#6B7568" }}>{fmtDate(r.date)}</td>
+                    <td><div className="font-semibold">{r.description}</div>{r.notes && <div className="text-xs mt-0.5" style={{ color: "#9A957F" }}>{r.notes}</div>}</td>
+                    <td className="text-sm">{r.category || <span style={{ color: "#9A957F" }}>— uncategorized</span>}</td>
+                    <td>
+                      <span className={`cfo-pill ${r.txnType === "Income" ? "cfo-pill-sage" : r.txnType === "Transfer" ? "cfo-pill-neutral" : "cfo-pill-rose"}`}>{r.txnType}</span>
+                    </td>
+                    <td>{r.recurring === "Y" ? <span className="cfo-pill cfo-pill-gold">Recurring</span> : <span className="text-sm" style={{ color: "#9A957F" }}>—</span>}</td>
+                    <td className={`cfo-num text-base ${r.txnType === "Expense" ? "cfo-num-neg" : r.txnType === "Income" ? "cfo-num-pos" : "cfo-num-muted"}`} style={{ textAlign: "right" }}>
+                      {r.txnType === "Expense" ? "-" : r.txnType === "Income" ? "+" : ""}{fmt$(r.amount)}
+                    </td>
+                    <td>
+                      <div className="flex justify-end gap-1">
+                        <button onClick={() => setEditing(r)} className="p-1.5 rounded hover:bg-stone-100"><Edit3 size={14} style={{ color: "#6B7568" }} /></button>
+                        <button onClick={() => setConfirmId(r.id)} className="p-1.5 rounded hover:bg-stone-100"><Trash2 size={14} style={{ color: "#B85450" }} /></button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {editing && <ExpenseEditor item={editing} accounts={state.accounts || []} onClose={() => setEditing(null)}
+        onSave={(data) => { if (data.id) dispatch({ type: "UPDATE_ITEM", list: "expenses", id: data.id, patch: data }); else dispatch({ type: "ADD_ITEM", list: "expenses", item: data }); setEditing(null); }} />}
+      <ConfirmDelete open={!!confirmId} onClose={() => setConfirmId(null)} onConfirm={() => { dispatch({ type: "DELETE_ITEM", list: "expenses", id: confirmId }); setConfirmId(null); }} label="this entry" />
+    </div>
+  );
+}
+
+function ExpenseEditor({ item, accounts, onClose, onSave }) {
+  const [form, setForm] = useState(item);
+  const update = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const valid = form.date && form.description && form.amount !== "" && form.txnType;
+  const missing = [];
+  if (!form.date) missing.push("Date");
+  if (!form.description) missing.push("Description");
+  if (form.amount === "") missing.push("Amount");
+
+  return (
+    <Modal open onClose={onClose} title={item.id ? "Edit transaction" : "Log new transaction"}
+      footer={<>
+        {!valid && <span className="text-xs mr-auto self-center" style={{ color: "#9A957F" }}>Need: {missing.join(", ")}</span>}
+        <button className="cfo-btn cfo-btn-ghost" onClick={onClose}>Cancel</button>
+        <button className="cfo-btn cfo-btn-primary" disabled={!valid} onClick={() => valid && onSave(form)}>Save</button>
+      </>}>
+      <div className="grid grid-cols-2 gap-4">
+        <Field label="Date *"><input type="date" className="cfo-input" value={form.date} onChange={e => update("date", e.target.value)} /></Field>
+        <Field label="Amount ($) *"><input type="number" step="0.01" className="cfo-input" value={form.amount} onChange={e => update("amount", e.target.value)} /></Field>
+        <Field label="Description / Vendor *" span={2}>
+          <input className="cfo-input" placeholder="e.g., Captivation Hub" value={form.description} onChange={e => update("description", e.target.value)} />
+        </Field>
+        <Field label="Type">
+          <select className="cfo-input" value={form.txnType} onChange={e => update("txnType", e.target.value)}>
+            {TXN_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </Field>
+        <Field label="Category" hint={form.txnType === "Transfer" ? "Transfers don't need a category" : ""}>
+          <select className="cfo-input" value={form.category} onChange={e => update("category", e.target.value)} disabled={form.txnType === "Transfer"}>
+            <option value="">— Select —</option>
+            {EXPENSE_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </Field>
+        <Field label="Account">
+          <select className="cfo-input" value={form.account} onChange={e => update("account", e.target.value)}>
+            <option value="">— Select —</option>
+            {accounts.map(a => <option key={a.id} value={a.nickname}>{a.nickname}</option>)}
+          </select>
+        </Field>
+        <Field label="Recurring?">
+          <select className="cfo-input" value={form.recurring} onChange={e => update("recurring", e.target.value)}>
+            <option value="N">No</option><option value="Y">Yes</option>
+          </select>
+        </Field>
+        <Field label="Notes" span={2}><input className="cfo-input" placeholder="Optional" value={form.notes} onChange={e => update("notes", e.target.value)} /></Field>
+      </div>
+    </Modal>
+  );
+}
+
+// -------------------- MONTHLY SUMMARY --------------------
+
+function MonthlySummary({ state, derived, dispatch }) {
+  return (
+    <div className="cfo-fade">
+      <PageHeader
+        eyebrow="12-Month View"
+        title="Monthly Summary"
+        subtitle="Twelve months of revenue, expenses, profit, and growth — auto-rolled from your Income Log and Categorized Spending."
+      />
+
+      <div className="cfo-card-soft mb-7 overflow-x-auto">
+        <table className="cfo-table">
+          <thead>
+            <tr>
+              <th>Month</th><th style={{ textAlign: "right" }}>Revenue</th><th style={{ textAlign: "right" }}>Expenses</th>
+              <th style={{ textAlign: "right" }}>Profit</th><th style={{ textAlign: "right" }}>Margin</th>
+              <th style={{ textAlign: "right" }}>Growth</th><th style={{ textAlign: "right" }}>Goal</th><th style={{ textAlign: "right" }}>% to Goal</th>
+            </tr>
+          </thead>
+          <tbody>
+            {derived.months.map(m => (
+              <tr key={m.month}>
+                <td className="font-semibold">{fmtMonthShort(m.month)}</td>
+                <td className="cfo-num cfo-num-pos" style={{ textAlign: "right" }}>{fmt$(m.revenue)}</td>
+                <td className="cfo-num cfo-num-neg" style={{ textAlign: "right" }}>{fmt$(m.expenses)}</td>
+                <td className="cfo-num" style={{ textAlign: "right", color: m.profit >= 0 ? "#4F6856" : "#B85450", fontWeight: 600 }}>{fmt$(m.profit)}</td>
+                <td className="cfo-mono text-sm" style={{ textAlign: "right", color: "#6B7568" }}>{m.revenue > 0 ? fmtPct(m.margin) : "—"}</td>
+                <td className="cfo-mono text-sm" style={{ textAlign: "right", color: m.growth > 0 ? "#4F6856" : m.growth < 0 ? "#B85450" : "#9A957F" }}>{m.growth !== undefined && m.growth !== null ? fmtPct(m.growth) : "—"}</td>
+                <td style={{ textAlign: "right" }}>
+                  <input type="number" className="cfo-input cfo-mono" style={{ width: 120, textAlign: "right", padding: "0.3rem 0.5rem" }}
+                    value={state.monthlyGoals[m.month] || ""} placeholder="—"
+                    onChange={e => dispatch({ type: "SET_MONTHLY_GOAL", month: m.month, value: e.target.value })} />
+                </td>
+                <td className="cfo-mono text-sm" style={{ textAlign: "right" }}>
+                  {m.pctToGoal !== null ? <span className="cfo-pill" style={{ background: m.pctToGoal >= 1 ? "#EAF0EB" : m.pctToGoal >= 0.7 ? "#F5EBD8" : "#FBE9E8", color: m.pctToGoal >= 1 ? "#4F6856" : m.pctToGoal >= 0.7 ? "#8C6A33" : "#9B433F" }}>{fmtPct(m.pctToGoal)}</span> : "—"}
+                </td>
+              </tr>
+            ))}
+            <tr style={{ background: "#FBF8F1", fontWeight: 700 }}>
+              <td>12-mo Total</td>
+              <td className="cfo-num cfo-num-pos" style={{ textAlign: "right" }}>{fmt$(derived.months.reduce((s, m) => s + m.revenue, 0))}</td>
+              <td className="cfo-num cfo-num-neg" style={{ textAlign: "right" }}>{fmt$(derived.months.reduce((s, m) => s + m.expenses, 0))}</td>
+              <td className="cfo-num" style={{ textAlign: "right" }}>{fmt$(derived.months.reduce((s, m) => s + m.profit, 0))}</td>
+              <td colSpan={4} style={{ textAlign: "right", color: "#6B7568" }}>{fmt$(derived.months.reduce((s, m) => s + m.goal, 0))} goal</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 className="cfo-display text-2xl mb-4" style={{ fontWeight: 500 }}>Expense breakdown · <span style={{ color: "#5F7A66" }}>{fmtMonth(state.selectedMonth)}</span></h2>
+      <div className="cfo-card-soft p-6">
+        <CategoryBreakdown derived={derived} />
+      </div>
+    </div>
+  );
+}
+
+function CategoryBreakdown({ derived }) {
+  const entries = Object.entries(derived.categoryTotals).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const total = derived.totalExpenses;
+  if (entries.length === 0) return <p className="text-sm" style={{ color: "#9A957F" }}>No expenses for this month yet.</p>;
+  return (
+    <div className="space-y-3">
+      {entries.map(([cat, amt]) => {
+        const pct = total > 0 ? amt / total : 0;
+        return (
+          <div key={cat}>
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-sm font-semibold">{cat}</span>
+              <div className="flex items-center gap-3">
+                <span className="cfo-mono text-xs" style={{ color: "#6B7568" }}>{fmtPct(pct)}</span>
+                <span className="cfo-num text-sm" style={{ minWidth: 80, textAlign: "right" }}>{fmt$(amt)}</span>
+              </div>
+            </div>
+            <div className="cfo-bar-track"><div className="cfo-bar-fill" style={{ width: `${pct * 100}%` }} /></div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// -------------------- PROFIT SNAPSHOT --------------------
+
+function ProfitSnapshot({ state, derived }) {
+  const cogs = derived.categoryTotals["Cost of Goods Sold (COGS)"] || 0;
+  const grossProfit = derived.totalRevenue - cogs;
+  const opexCategories = EXPENSE_CATEGORIES.filter(c => c !== "Cost of Goods Sold (COGS)");
+  const opexTotal = opexCategories.reduce((s, c) => s + (derived.categoryTotals[c] || 0), 0);
+  const netProfit = grossProfit - opexTotal;
+  const pct = (n) => derived.totalRevenue > 0 ? n / derived.totalRevenue : null;
+
+  const Row = ({ label, amount, indent, bold, divider }) => (
+    <div className={`flex items-center justify-between py-2.5 ${divider ? "border-t" : ""}`} style={{ borderColor: "#E8E4DC", paddingLeft: indent ? 20 : 0 }}>
+      <span className={`text-sm ${bold ? "font-bold" : ""}`} style={{ color: indent ? "#6B7568" : "#2A3328" }}>{label}</span>
+      <div className="flex items-center gap-6">
+        <span className="cfo-mono text-xs" style={{ color: "#9A957F", minWidth: 50, textAlign: "right" }}>{pct(amount) !== null ? fmtPct(pct(amount)) : "—"}</span>
+        <span className={`cfo-num ${bold ? "text-lg" : "text-base"}`} style={{ minWidth: 110, textAlign: "right", fontWeight: bold ? 600 : 400, color: amount < 0 ? "#B85450" : "#2A3328" }}>{fmt$(amount)}</span>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="cfo-fade">
+      <PageHeader
+        eyebrow="The Truth"
+        title="Profit Snapshot"
+        subtitle={`What is actually left after all expenses for ${fmtMonth(state.selectedMonth)}.`}
+      />
+
+      <div className="cfo-card-soft p-6 mb-6">
+        <Row label="Revenue" amount={derived.totalRevenue} bold />
+        <Row label="Less: Cost of Goods Sold" amount={cogs} indent />
+        <Row label="Gross Profit" amount={grossProfit} bold divider />
+        <div className="cfo-eyebrow mt-5 mb-1">Operating Expenses</div>
+        {opexCategories.filter(c => derived.categoryTotals[c] > 0).map(c => (
+          <Row key={c} label={c} amount={derived.categoryTotals[c]} indent />
+        ))}
+        <Row label="Total Operating Expenses" amount={opexTotal} divider bold />
+        <div style={{ background: netProfit >= 0 ? "#EAF0EB" : "#FBE9E8", margin: "16px -24px -24px -24px", padding: "20px 24px", borderRadius: "0 0 14px 14px" }}>
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="cfo-eyebrow mb-1" style={{ color: netProfit >= 0 ? "#4F6856" : "#9B433F" }}>Net Profit</div>
+              <div className="text-xs" style={{ color: "#6B7568" }}>This is what you pay yourself from and reinvest.</div>
+            </div>
+            <div className="text-right">
+              <div className="cfo-num text-3xl" style={{ fontWeight: 500, color: netProfit >= 0 ? "#4F6856" : "#B85450" }}>{fmt$(netProfit)}</div>
+              <div className="cfo-mono text-xs" style={{ color: "#6B7568" }}>{pct(netProfit) !== null ? `${fmtPct(pct(netProfit))} margin` : ""}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// -------------------- REVENUE BY OFFER --------------------
+
+function RevenueByOffer({ derived }) {
+  const status = (pct, total) => {
+    if (total === 0) return { label: "No revenue", color: "neutral" };
+    if (pct >= 0.4) return { label: "⭐ Core offer", color: "gold" };
+    if (pct >= 0.15) return { label: "Solid", color: "sage" };
+    if (pct >= 0.05) return { label: "Small stream", color: "neutral" };
+    return { label: "Simplify/cut?", color: "rose" };
+  };
+  const offersWithRev = derived.offers.filter(o => o.total > 0);
+
+  return (
+    <div className="cfo-fade">
+      <PageHeader
+        eyebrow="Stop the Feast/Famine"
+        title="Revenue by Offer"
+        subtitle="See what actually converts. This auto-rolls every income entry from the last 12 months by income type — find your core offers and prune the rest."
+      />
+
+      {offersWithRev.length === 0 ? (
+        <EmptyState icon={Tag} title="No revenue logged in the last 12 months yet"
+          body="Once you log income with an income type, you'll see which offers are pulling weight and which to simplify or cut."
+          action={null} />
+      ) : (
+        <div className="cfo-card-soft overflow-x-auto">
+          <table className="cfo-table">
+            <thead>
+              <tr>
+                <th>Offer</th><th style={{ textAlign: "right" }}>Deposits</th>
+                <th style={{ textAlign: "right" }}>Revenue</th><th style={{ textAlign: "right" }}>% of Total</th>
+                <th style={{ textAlign: "right" }}>Avg Deposit</th><th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {offersWithRev.map(o => {
+                const s = status(o.pct, o.total);
+                return (
+                  <tr key={o.type}>
+                    <td className="font-semibold">{o.type.replace("Income: ", "")}</td>
+                    <td className="cfo-mono" style={{ textAlign: "right" }}>{o.count}</td>
+                    <td className="cfo-num cfo-num-pos" style={{ textAlign: "right" }}>{fmt$(o.total)}</td>
+                    <td className="cfo-mono" style={{ textAlign: "right" }}>{fmtPct(o.pct)}</td>
+                    <td className="cfo-mono text-sm" style={{ textAlign: "right", color: "#6B7568" }}>{fmt$(o.avg)}</td>
+                    <td><span className={`cfo-pill cfo-pill-${s.color}`}>{s.label}</span></td>
+                  </tr>
+                );
+              })}
+              <tr style={{ background: "#FBF8F1", fontWeight: 700 }}>
+                <td>TOTAL</td>
+                <td className="cfo-mono" style={{ textAlign: "right" }}>{offersWithRev.reduce((s, o) => s + o.count, 0)}</td>
+                <td className="cfo-num" style={{ textAlign: "right" }}>{fmt$(derived.offerTotal)}</td>
+                <td colSpan={3}></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// -------------------- CASH FLOW CUSHION --------------------
+
+function CashFlowCushion({ state, derived }) {
+  return (
+    <div className="cfo-fade">
+      <PageHeader
+        eyebrow="Your Runway"
+        title="Cash Flow Cushion"
+        subtitle="How many months could you cover right now if revenue stopped? This is your business runway. Three months is the goal."
+      />
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
+        <div className="cfo-hero-card p-6 lg:col-span-2">
+          <div className="cfo-eyebrow mb-3">Months of Runway</div>
+          <div className="cfo-num text-6xl" style={{ fontWeight: 400, color: derived.runwayMonths >= 3 ? "#4F6856" : derived.runwayMonths >= 1 ? "#B8935A" : "#B85450" }}>
+            {derived.runwayMonths !== null ? derived.runwayMonths.toFixed(1) : "—"}
+          </div>
+          <div className="text-sm mt-2" style={{ color: "#6B7568" }}>
+            {derived.runwayMonths >= 3 ? "You have a healthy buffer. Keep it."
+              : derived.runwayMonths >= 1 ? "Working toward 3 months. Good progress."
+                : "Build this. Even one month is a meaningful start."}
+          </div>
+        </div>
+        <div className="cfo-card-soft p-6">
+          <div className="cfo-eyebrow mb-3">Gap to 3-month target</div>
+          <div className="cfo-num text-3xl" style={{ fontWeight: 500 }}>{derived.runwayMonths >= 3 ? fmt$(0) : fmt$(Math.max(0, derived.trueMonthlyBurn * 3 - derived.cashOnHand))}</div>
+          <div className="text-xs mt-2" style={{ color: "#6B7568" }}>Target = 3 × monthly burn</div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="cfo-card-soft p-6">
+          <h3 className="cfo-display text-lg mb-4" style={{ fontWeight: 500 }}>Cash on Hand</h3>
+          <div className="space-y-2.5">
+            {(state.accounts || []).filter(a => !["Business Credit Card", "Business Loan", "Line of Credit", "SBA Loan", "Equipment Loan"].includes(a.type)).map(a => (
+              <div key={a.id} className="flex justify-between items-center py-2 border-b last:border-b-0" style={{ borderColor: "#F0EBDF" }}>
+                <div>
+                  <div className="text-sm font-semibold">{a.nickname}</div>
+                  <div className="text-xs" style={{ color: "#9A957F" }}>{a.type}</div>
+                </div>
+                <span className="cfo-num">{fmt$(a.currentBalance)}</span>
+              </div>
+            ))}
+            {(state.accounts || []).length === 0 && <p className="text-sm" style={{ color: "#9A957F" }}>Add accounts to see your cash on hand.</p>}
+            <div className="flex justify-between items-center pt-3 border-t" style={{ borderColor: "#E8E4DC" }}>
+              <span className="font-bold">Total cash on hand</span>
+              <span className="cfo-num text-xl" style={{ fontWeight: 600 }}>{fmt$(derived.cashOnHand)}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="cfo-card-soft p-6">
+          <h3 className="cfo-display text-lg mb-4" style={{ fontWeight: 500 }}>Monthly Burn</h3>
+          <div className="space-y-2.5">
+            <div className="flex justify-between items-center py-2 border-b" style={{ borderColor: "#F0EBDF" }}>
+              <div>
+                <div className="text-sm font-semibold">Avg expenses (last 3 mo)</div>
+                <div className="text-xs" style={{ color: "#9A957F" }}>Auto-pulled from Categorized Spending</div>
+              </div>
+              <span className="cfo-num">{fmt$(derived.avg3moExpenses)}</span>
+            </div>
+            <div className="flex justify-between items-center py-2 border-b" style={{ borderColor: "#F0EBDF" }}>
+              <div>
+                <div className="text-sm font-semibold">Owner pay</div>
+                <div className="text-xs" style={{ color: "#9A957F" }}>From Pay Yourself · current month</div>
+              </div>
+              <span className="cfo-num">{fmt$(derived.ownerPayMonthly)}</span>
+            </div>
+            <div className="flex justify-between items-center pt-3 border-t" style={{ borderColor: "#E8E4DC" }}>
+              <span className="font-bold">True monthly burn</span>
+              <span className="cfo-num text-xl" style={{ fontWeight: 600 }}>{fmt$(derived.trueMonthlyBurn)}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// -------------------- PAY YOURSELF --------------------
+
+function PayYourself({ state, derived, dispatch }) {
+  const totalPct = Object.values(state.payYourself.percentages).reduce((s, v) => s + Number(v), 0);
+  const isValid = Math.abs(totalPct - 1) < 0.001;
+
+  const buckets = [
+    { key: "ownerPay", label: "Owner Pay", starter: 0.30, note: "This is YOUR paycheck. Transfer on the 10th and 25th." },
+    { key: "profit", label: "Profit Reserve", starter: 0.05, note: "Untouched for 90 days. Quarterly distribution." },
+    { key: "tax", label: "Tax Savings", starter: 0.15, note: "Send to a separate tax savings account. Do NOT spend." },
+    { key: "opex", label: "Operating Expenses", starter: 0.45, note: "Rent, software, ads, contractors — costs of doing business." },
+    { key: "growth", label: "Reinvestment / Growth", starter: 0.05, note: "Equipment, launches, courses that move the business." },
+  ];
+
+  return (
+    <div className="cfo-fade">
+      <PageHeader
+        eyebrow="The System"
+        title="Pay Yourself"
+        subtitle="Stop treating yourself like the last bill. Every time revenue hits the business account, split it into buckets — automatically."
+      />
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
+        <div className="cfo-card-soft p-6">
+          <div className="cfo-eyebrow mb-2">Monthly Revenue</div>
+          <div className="cfo-num text-2xl mb-3" style={{ fontWeight: 500 }}>{fmt$(derived.payRev)}</div>
+          <Field label="Override (optional)" hint="Use this to model any revenue number">
+            <input type="number" className="cfo-input cfo-mono" placeholder={`${derived.totalRevenue}`}
+              value={state.payYourself.revenueOverride ?? ""} onChange={e => dispatch({ type: "SET_PAY_OVERRIDE", value: e.target.value === "" ? null : Number(e.target.value) })} />
+          </Field>
+        </div>
+        <div className="cfo-card-soft p-6 lg:col-span-2" style={{ background: "linear-gradient(135deg, #fff 0%, #F5EBD8 100%)" }}>
+          <div className="cfo-eyebrow mb-2">Your Paycheck (split into 2)</div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <div className="text-xs mb-1" style={{ color: "#6B7568" }}>10th of the month</div>
+              <div className="cfo-num text-3xl" style={{ fontWeight: 500, color: "#B8935A" }}>{fmt$((derived.buckets.find(b => b.key === "ownerPay")?.amount || 0) / 2)}</div>
+            </div>
+            <div>
+              <div className="text-xs mb-1" style={{ color: "#6B7568" }}>25th of the month</div>
+              <div className="cfo-num text-3xl" style={{ fontWeight: 500, color: "#B8935A" }}>{fmt$((derived.buckets.find(b => b.key === "ownerPay")?.amount || 0) / 2)}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="cfo-card-soft p-6 mb-6">
+        <div className="flex items-center justify-between mb-5">
+          <h3 className="cfo-display text-xl" style={{ fontWeight: 500 }}>Allocation Buckets</h3>
+          <div className={`cfo-pill ${isValid ? "cfo-pill-sage" : "cfo-pill-rose"}`}>
+            Total: {fmtPct(totalPct)} {isValid ? "✓" : "(must equal 100%)"}
+          </div>
+        </div>
+        <div className="space-y-4">
+          {buckets.map(b => {
+            const pct = state.payYourself.percentages[b.key] || 0;
+            const amount = derived.payRev * pct;
+            return (
+              <div key={b.key} className="grid grid-cols-12 gap-4 items-center py-3 border-b last:border-b-0" style={{ borderColor: "#F0EBDF" }}>
+                <div className="col-span-12 md:col-span-4">
+                  <div className="font-semibold">{b.label}</div>
+                  <div className="text-xs mt-0.5" style={{ color: "#9A957F" }}>{b.note}</div>
+                </div>
+                <div className="col-span-4 md:col-span-2">
+                  <label className="cfo-label">Starter</label>
+                  <div className="cfo-mono text-sm" style={{ color: "#9A957F" }}>{(b.starter * 100).toFixed(0)}%</div>
+                </div>
+                <div className="col-span-4 md:col-span-2">
+                  <label className="cfo-label">Your %</label>
+                  <input type="number" step="1" min="0" max="100" className="cfo-input cfo-mono"
+                    value={Math.round(pct * 100)} onChange={e => dispatch({ type: "SET_PAY_PCT", patch: { [b.key]: Number(e.target.value) / 100 } })} />
+                </div>
+                <div className="col-span-4 md:col-span-2">
+                  <label className="cfo-label">Allocation</label>
+                  <div className="cfo-num text-base" style={{ fontWeight: 600 }}>{fmt$(amount)}</div>
+                </div>
+                <div className="col-span-12 md:col-span-2">
+                  <div className="cfo-bar-track"><div className={b.key === "ownerPay" ? "cfo-bar-fill cfo-bar-fill-gold" : "cfo-bar-fill"} style={{ width: `${pct * 100}%` }} /></div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// -------------------- BUSINESS ACCOUNTS --------------------
+
+function BusinessAccounts({ state, dispatch }) {
+  const [editing, setEditing] = useState(null);
+  const [confirmId, setConfirmId] = useState(null);
+  const total = (state.accounts || []).reduce((s, a) => s + (Number(a.currentBalance) || 0), 0);
+  return (
+    <div className="cfo-fade">
+      <PageHeader
+        eyebrow="Where Money Moves"
+        title="Business Accounts"
+        subtitle="Inventory of every business account, card, and loan. Update balances at least monthly to keep your Cash Flow Cushion accurate."
+        action={
+          <button className="cfo-btn cfo-btn-primary" onClick={() => setEditing({ institution: "", nickname: "", type: "Business Checking", last4: "", owner: "LLC", purpose: "", startBalance: "", currentBalance: "", interestRate: "" })}>
+            <PlusCircle size={16} /> Add Account
+          </button>
+        }
+      />
+
+      {(state.accounts || []).length === 0 ? (
+        <EmptyState icon={Building2} title="No accounts yet"
+          body="Add every business account where money moves: checking, savings, credit cards, merchant accounts, loans."
+          action={<button className="cfo-btn cfo-btn-primary" onClick={() => setEditing({ institution: "", nickname: "", type: "Business Checking", last4: "", owner: "LLC", purpose: "", startBalance: "", currentBalance: "", interestRate: "" })}><PlusCircle size={16} /> Add your first account</button>} />
+      ) : (
+        <div className="cfo-card-soft overflow-x-auto">
+          <table className="cfo-table">
+            <thead><tr><th>Account</th><th>Type</th><th>Owner</th><th>Last 4</th><th>Purpose</th><th style={{ textAlign: "right" }}>Balance</th><th></th></tr></thead>
+            <tbody>
+              {state.accounts.map(a => (
+                <tr key={a.id}>
+                  <td><div className="font-semibold">{a.nickname}</div><div className="text-xs" style={{ color: "#9A957F" }}>{a.institution}</div></td>
+                  <td className="text-sm">{a.type}</td>
+                  <td className="text-sm" style={{ color: "#6B7568" }}>{a.owner}</td>
+                  <td className="cfo-mono text-sm" style={{ color: "#9A957F" }}>{a.last4 ? "••" + a.last4 : "—"}</td>
+                  <td className="text-sm" style={{ color: "#6B7568" }}>{a.purpose}</td>
+                  <td className="cfo-num" style={{ textAlign: "right" }}>{fmt$(a.currentBalance)}</td>
+                  <td><div className="flex justify-end gap-1">
+                    <button onClick={() => setEditing(a)} className="p-1.5 rounded hover:bg-stone-100"><Edit3 size={14} style={{ color: "#6B7568" }} /></button>
+                    <button onClick={() => setConfirmId(a.id)} className="p-1.5 rounded hover:bg-stone-100"><Trash2 size={14} style={{ color: "#B85450" }} /></button>
+                  </div></td>
+                </tr>
+              ))}
+              <tr style={{ background: "#FBF8F1", fontWeight: 700 }}>
+                <td colSpan={5}>Total</td><td className="cfo-num" style={{ textAlign: "right" }}>{fmt$(total)}</td><td></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {editing && <Modal open onClose={() => setEditing(null)} title={editing.id ? "Edit account" : "Add account"}
+        footer={<>
+          <button className="cfo-btn cfo-btn-ghost" onClick={() => setEditing(null)}>Cancel</button>
+          <button className="cfo-btn cfo-btn-primary" disabled={!editing.nickname || !editing.type} onClick={() => {
+            if (editing.id) dispatch({ type: "UPDATE_ITEM", list: "accounts", id: editing.id, patch: editing });
+            else dispatch({ type: "ADD_ITEM", list: "accounts", item: editing });
+            setEditing(null);
+          }}>Save</button>
+        </>}>
+        <div className="grid grid-cols-2 gap-4">
+          <Field label="Institution"><input className="cfo-input" placeholder="e.g., Chase" value={editing.institution || ""} onChange={e => setEditing({ ...editing, institution: e.target.value })} /></Field>
+          <Field label="Account Nickname"><input className="cfo-input" placeholder="e.g., Operating Checking" value={editing.nickname || ""} onChange={e => setEditing({ ...editing, nickname: e.target.value })} /></Field>
+          <Field label="Account Type"><select className="cfo-input" value={editing.type} onChange={e => setEditing({ ...editing, type: e.target.value })}>{ACCOUNT_TYPES.map(t => <option key={t} value={t}>{t}</option>)}</select></Field>
+          <Field label="Owner / Entity"><select className="cfo-input" value={editing.owner || ""} onChange={e => setEditing({ ...editing, owner: e.target.value })}><option value="">—</option>{ACCOUNT_OWNERS.map(o => <option key={o} value={o}>{o}</option>)}</select></Field>
+          <Field label="Last 4 Digits"><input className="cfo-input cfo-mono" maxLength={4} value={editing.last4 || ""} onChange={e => setEditing({ ...editing, last4: e.target.value })} /></Field>
+          <Field label="Interest Rate (%)"><input type="number" step="0.01" className="cfo-input" value={editing.interestRate || ""} onChange={e => setEditing({ ...editing, interestRate: e.target.value })} /></Field>
+          <Field label="Purpose / Notes" span={2}><input className="cfo-input" placeholder="What this account is for" value={editing.purpose || ""} onChange={e => setEditing({ ...editing, purpose: e.target.value })} /></Field>
+          <Field label="Start Balance ($)"><input type="number" step="0.01" className="cfo-input" value={editing.startBalance || ""} onChange={e => setEditing({ ...editing, startBalance: e.target.value })} /></Field>
+          <Field label="Current Balance ($)"><input type="number" step="0.01" className="cfo-input" value={editing.currentBalance || ""} onChange={e => setEditing({ ...editing, currentBalance: e.target.value })} /></Field>
+        </div>
+      </Modal>}
+      <ConfirmDelete open={!!confirmId} onClose={() => setConfirmId(null)} onConfirm={() => { dispatch({ type: "DELETE_ITEM", list: "accounts", id: confirmId }); setConfirmId(null); }} label="this account" />
+    </div>
+  );
+}
+
+// -------------------- PRICING AUDIT --------------------
+
+function PricingAudit({ state, dispatch }) {
+  const [editing, setEditing] = useState(null);
+  const [confirmId, setConfirmId] = useState(null);
+
+  return (
+    <div className="cfo-fade">
+      <PageHeader
+        eyebrow="Fix Your Pricing"
+        title="Pricing Audit"
+        subtitle="Is your pricing actually paying you? List every offer, what it costs to deliver, and how many hours it takes. The numbers tell the truth."
+        action={
+          <button className="cfo-btn cfo-btn-primary" onClick={() => setEditing({ name: "", price: "", cogs: "", laborCost: "", hours: "", targetHourly: 100 })}>
+            <PlusCircle size={16} /> Add Offer
+          </button>
+        }
+      />
+
+      {(state.pricingOffers || []).length === 0 ? (
+        <EmptyState icon={Target} title="No offers yet"
+          body="Add each offer with its price, delivery cost, and hours to see your effective hourly rate and profit margin."
+          action={<button className="cfo-btn cfo-btn-primary" onClick={() => setEditing({ name: "", price: "", cogs: "", laborCost: "", hours: "", targetHourly: 100 })}><PlusCircle size={16} /> Add your first offer</button>} />
+      ) : (
+        <div className="cfo-card-soft overflow-x-auto">
+          <table className="cfo-table">
+            <thead><tr>
+              <th>Offer</th><th style={{ textAlign: "right" }}>Price</th><th style={{ textAlign: "right" }}>COGS</th>
+              <th style={{ textAlign: "right" }}>Labor</th><th style={{ textAlign: "right" }}>Hours</th>
+              <th style={{ textAlign: "right" }}>Profit</th><th style={{ textAlign: "right" }}>Margin</th>
+              <th style={{ textAlign: "right" }}>Effective $/hr</th><th style={{ textAlign: "right" }}>Target $/hr</th><th></th>
+            </tr></thead>
+            <tbody>
+              {state.pricingOffers.map(o => {
+                const profit = (Number(o.price) || 0) - (Number(o.cogs) || 0) - (Number(o.laborCost) || 0);
+                const margin = o.price > 0 ? profit / Number(o.price) : null;
+                const hourly = o.hours > 0 ? profit / Number(o.hours) : null;
+                const ok = hourly && hourly >= Number(o.targetHourly);
+                return (
+                  <tr key={o.id}>
+                    <td className="font-semibold">{o.name}</td>
+                    <td className="cfo-num" style={{ textAlign: "right" }}>{fmt$(o.price)}</td>
+                    <td className="cfo-num cfo-num-muted" style={{ textAlign: "right" }}>{fmt$(o.cogs)}</td>
+                    <td className="cfo-num cfo-num-muted" style={{ textAlign: "right" }}>{fmt$(o.laborCost)}</td>
+                    <td className="cfo-mono" style={{ textAlign: "right" }}>{o.hours || 0}</td>
+                    <td className="cfo-num" style={{ textAlign: "right", color: profit >= 0 ? "#4F6856" : "#B85450", fontWeight: 600 }}>{fmt$(profit)}</td>
+                    <td className="cfo-mono" style={{ textAlign: "right" }}>{margin !== null ? fmtPct(margin) : "—"}</td>
+                    <td className="cfo-num" style={{ textAlign: "right", color: ok ? "#4F6856" : "#B85450", fontWeight: 600 }}>{hourly !== null ? fmt$(hourly) : "—"}</td>
+                    <td className="cfo-mono cfo-num-muted" style={{ textAlign: "right" }}>{fmt$(o.targetHourly)}</td>
+                    <td><div className="flex justify-end gap-1">
+                      <button onClick={() => setEditing(o)} className="p-1.5 rounded hover:bg-stone-100"><Edit3 size={14} style={{ color: "#6B7568" }} /></button>
+                      <button onClick={() => setConfirmId(o.id)} className="p-1.5 rounded hover:bg-stone-100"><Trash2 size={14} style={{ color: "#B85450" }} /></button>
+                    </div></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {editing && <Modal open onClose={() => setEditing(null)} title={editing.id ? "Edit offer" : "Add offer"}
+        footer={<>
+          <button className="cfo-btn cfo-btn-ghost" onClick={() => setEditing(null)}>Cancel</button>
+          <button className="cfo-btn cfo-btn-primary" disabled={!editing.name} onClick={() => {
+            if (editing.id) dispatch({ type: "UPDATE_ITEM", list: "pricingOffers", id: editing.id, patch: editing });
+            else dispatch({ type: "ADD_ITEM", list: "pricingOffers", item: editing });
+            setEditing(null);
+          }}>Save</button>
+        </>}>
+        <div className="grid grid-cols-2 gap-4">
+          <Field label="Offer Name" span={2}><input className="cfo-input" placeholder="e.g., 1:1 Coaching (3-mo)" value={editing.name || ""} onChange={e => setEditing({ ...editing, name: e.target.value })} /></Field>
+          <Field label="Current Price ($)"><input type="number" step="0.01" className="cfo-input" value={editing.price || ""} onChange={e => setEditing({ ...editing, price: e.target.value })} /></Field>
+          <Field label="Hours to Deliver"><input type="number" step="0.25" className="cfo-input" value={editing.hours || ""} onChange={e => setEditing({ ...editing, hours: e.target.value })} /></Field>
+          <Field label="Delivery Cost / COGS ($)"><input type="number" step="0.01" className="cfo-input" value={editing.cogs || ""} onChange={e => setEditing({ ...editing, cogs: e.target.value })} /></Field>
+          <Field label="Contractor / Labor Cost ($)"><input type="number" step="0.01" className="cfo-input" value={editing.laborCost || ""} onChange={e => setEditing({ ...editing, laborCost: e.target.value })} /></Field>
+          <Field label="Target $/hr" span={2}><input type="number" step="1" className="cfo-input" value={editing.targetHourly || ""} onChange={e => setEditing({ ...editing, targetHourly: e.target.value })} /></Field>
+        </div>
+      </Modal>}
+      <ConfirmDelete open={!!confirmId} onClose={() => setConfirmId(null)} onConfirm={() => { dispatch({ type: "DELETE_ITEM", list: "pricingOffers", id: confirmId }); setConfirmId(null); }} label="this offer" />
+    </div>
+  );
+}
+
+// -------------------- CASH FLOW LEAKS --------------------
+
+function CashFlowLeaks({ derived }) {
+  return (
+    <div className="cfo-fade">
+      <PageHeader
+        eyebrow="Find the leaks"
+        title="Cash Flow Leaks"
+        subtitle="Money leaks through recurring charges you stopped noticing. This auto-pulls every expense flagged Recurring = Yes."
+      />
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <div className="cfo-hero-card p-6">
+          <div className="cfo-eyebrow mb-2">Recurring items</div>
+          <div className="cfo-num text-3xl" style={{ fontWeight: 500 }}>{derived.leaks.length}</div>
+        </div>
+        <div className="cfo-hero-card p-6">
+          <div className="cfo-eyebrow mb-2">Monthly equivalent</div>
+          <div className="cfo-num text-3xl" style={{ fontWeight: 500 }}>{fmt$(derived.leaks.reduce((s, l) => s + l.lastAmount, 0))}</div>
+        </div>
+        <div className="cfo-hero-card p-6" style={{ background: "linear-gradient(135deg, #fff 0%, #FBE9E8 100%)" }}>
+          <div className="cfo-eyebrow mb-2">Annual cost</div>
+          <div className="cfo-num text-3xl" style={{ fontWeight: 500, color: "#B85450" }}>{fmt$(derived.annualLeak)}</div>
+          <div className="text-xs mt-1" style={{ color: "#6B7568" }}>If you cut nothing, this is what they cost a year.</div>
+        </div>
+      </div>
+
+      {derived.leaks.length === 0 ? (
+        <EmptyState icon={AlertCircle} title="No recurring items flagged yet"
+          body='Mark expenses as "Recurring = Yes" in your Categorized Spending log to see them aggregated here.'
+          action={null} />
+      ) : (
+        <div className="cfo-card-soft overflow-x-auto">
+          <table className="cfo-table">
+            <thead><tr>
+              <th>Vendor / Description</th><th>Category</th>
+              <th style={{ textAlign: "right" }}>Last Amount</th>
+              <th style={{ textAlign: "right" }}>Annual</th>
+              <th>Last seen</th><th>Times logged</th>
+            </tr></thead>
+            <tbody>
+              {derived.leaks.map(l => (
+                <tr key={l.description}>
+                  <td className="font-semibold">{l.description}</td>
+                  <td className="text-sm" style={{ color: "#6B7568" }}>{l.category}</td>
+                  <td className="cfo-num" style={{ textAlign: "right" }}>{fmt$(l.lastAmount)}</td>
+                  <td className="cfo-num" style={{ textAlign: "right", color: "#B85450" }}>{fmt$(l.lastAmount * 12)}</td>
+                  <td className="cfo-mono text-sm" style={{ color: "#9A957F" }}>{fmtDate(l.lastDate)}</td>
+                  <td className="cfo-mono text-sm" style={{ color: "#9A957F" }}>{l.count}×</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// -------------------- GOALS --------------------
+
+function Goals({ state, dispatch }) {
+  const [editing, setEditing] = useState(null);
+  const [confirmId, setConfirmId] = useState(null);
+
+  return (
+    <div className="cfo-fade">
+      <PageHeader
+        eyebrow="Numbers Into Plans"
+        title="Goals"
+        subtitle="Add goals you are actively funding — Tax Savings, Profit Reserve, Debt Paydown, Equipment, Launch Fund."
+        action={
+          <button className="cfo-btn cfo-btn-primary" onClick={() => setEditing({ name: "", type: "Tax Savings", priority: 1, target: "", current: "", monthlyContrib: "", targetDate: "", notes: "" })}>
+            <PlusCircle size={16} /> Add Goal
+          </button>
+        }
+      />
+
+      {(state.goals || []).length === 0 ? (
+        <EmptyState icon={Target} title="No goals yet" body="What are you working toward? Pick one. The numbers will show you the way." action={null} />
+      ) : (
+        <div className="space-y-4">
+          {[...state.goals].sort((a, b) => (a.priority || 99) - (b.priority || 99)).map(g => {
+            const remaining = Math.max(0, (Number(g.target) || 0) - (Number(g.current) || 0));
+            const monthsToGoal = (g.monthlyContrib && Number(g.monthlyContrib) > 0) ? Math.ceil(remaining / Number(g.monthlyContrib)) : null;
+            const pct = (Number(g.target) || 0) > 0 ? Math.min(1, (Number(g.current) || 0) / Number(g.target)) : 0;
+            const onTrack = monthsToGoal !== null && g.targetDate ? (() => { const d = new Date(); d.setMonth(d.getMonth() + monthsToGoal); return d <= new Date(g.targetDate); })() : null;
+            return (
+              <div key={g.id} className="cfo-card-soft p-6">
+                <div className="flex items-start justify-between gap-4 mb-4">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="cfo-pill cfo-pill-gold">P{g.priority}</span>
+                      <span className="cfo-pill cfo-pill-neutral">{g.type}</span>
+                    </div>
+                    <h3 className="cfo-display text-xl" style={{ fontWeight: 500 }}>{g.name}</h3>
+                  </div>
+                  <div className="flex gap-1">
+                    <button onClick={() => setEditing(g)} className="p-1.5 rounded hover:bg-stone-100"><Edit3 size={14} style={{ color: "#6B7568" }} /></button>
+                    <button onClick={() => setConfirmId(g.id)} className="p-1.5 rounded hover:bg-stone-100"><Trash2 size={14} style={{ color: "#B85450" }} /></button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+                  <div><div className="cfo-eyebrow mb-1">Current</div><div className="cfo-num text-lg">{fmt$(g.current)}</div></div>
+                  <div><div className="cfo-eyebrow mb-1">Target</div><div className="cfo-num text-lg">{fmt$(g.target)}</div></div>
+                  <div><div className="cfo-eyebrow mb-1">Monthly</div><div className="cfo-num text-lg">{fmt$(g.monthlyContrib)}</div></div>
+                  <div><div className="cfo-eyebrow mb-1">Months left</div><div className="cfo-num text-lg">{monthsToGoal !== null ? monthsToGoal : "—"}</div></div>
+                </div>
+                <div className="flex justify-between text-xs mb-1.5"><span style={{ color: "#6B7568" }}>{fmtPct(pct)}</span><span style={{ color: "#6B7568" }}>{fmt$(remaining)} to go</span></div>
+                <div className="cfo-bar-track" style={{ height: 8 }}><div className="cfo-bar-fill cfo-bar-fill-gold" style={{ width: `${pct * 100}%` }} /></div>
+                {g.targetDate && <div className="mt-3 text-sm flex items-center gap-2">
+                  <span style={{ color: "#6B7568" }}>Target: {fmtDate(g.targetDate + "")}</span>
+                  {onTrack !== null && <span className={`cfo-pill ${onTrack ? "cfo-pill-sage" : "cfo-pill-rose"}`}>{onTrack ? "On track" : "Off track"}</span>}
+                </div>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {editing && <Modal open onClose={() => setEditing(null)} title={editing.id ? "Edit goal" : "Add goal"}
+        footer={<>
+          <button className="cfo-btn cfo-btn-ghost" onClick={() => setEditing(null)}>Cancel</button>
+          <button className="cfo-btn cfo-btn-primary" disabled={!editing.name} onClick={() => {
+            if (editing.id) dispatch({ type: "UPDATE_ITEM", list: "goals", id: editing.id, patch: editing });
+            else dispatch({ type: "ADD_ITEM", list: "goals", item: editing });
+            setEditing(null);
+          }}>Save</button>
+        </>}>
+        <div className="grid grid-cols-2 gap-4">
+          <Field label="Goal Name" span={2}><input className="cfo-input" placeholder="e.g., Build 3-month cushion" value={editing.name || ""} onChange={e => setEditing({ ...editing, name: e.target.value })} /></Field>
+          <Field label="Goal Type"><select className="cfo-input" value={editing.type} onChange={e => setEditing({ ...editing, type: e.target.value })}>{GOAL_TYPES.map(t => <option key={t} value={t}>{t}</option>)}</select></Field>
+          <Field label="Priority (1=highest)"><input type="number" min="1" className="cfo-input" value={editing.priority || 1} onChange={e => setEditing({ ...editing, priority: Number(e.target.value) })} /></Field>
+          <Field label="Target Amount ($)"><input type="number" step="0.01" className="cfo-input" value={editing.target || ""} onChange={e => setEditing({ ...editing, target: e.target.value })} /></Field>
+          <Field label="Current Amount ($)"><input type="number" step="0.01" className="cfo-input" value={editing.current || ""} onChange={e => setEditing({ ...editing, current: e.target.value })} /></Field>
+          <Field label="Monthly Contribution ($)"><input type="number" step="0.01" className="cfo-input" value={editing.monthlyContrib || ""} onChange={e => setEditing({ ...editing, monthlyContrib: e.target.value })} /></Field>
+          <Field label="Target Date"><input type="date" className="cfo-input" value={editing.targetDate || ""} onChange={e => setEditing({ ...editing, targetDate: e.target.value })} /></Field>
+          <Field label="Notes" span={2}><input className="cfo-input" placeholder="Optional" value={editing.notes || ""} onChange={e => setEditing({ ...editing, notes: e.target.value })} /></Field>
+        </div>
+      </Modal>}
+      <ConfirmDelete open={!!confirmId} onClose={() => setConfirmId(null)} onConfirm={() => { dispatch({ type: "DELETE_ITEM", list: "goals", id: confirmId }); setConfirmId(null); }} label="this goal" />
+    </div>
+  );
+}
+
+// -------------------- BUSINESS DEBT --------------------
+
+function BusinessDebt({ state, dispatch }) {
+  const [editing, setEditing] = useState(null);
+  const [confirmId, setConfirmId] = useState(null);
+  const totalBal = (state.debts || []).reduce((s, d) => s + (Number(d.balance) || 0), 0);
+  const totalMin = (state.debts || []).reduce((s, d) => s + (Number(d.minPayment) || 0), 0);
+
+  return (
+    <div className="cfo-fade">
+      <PageHeader
+        eyebrow="The Picture"
+        title="Business Debt"
+        subtitle="Balances, rates, minimums. You can't pay off what you can't see clearly."
+        action={
+          <button className="cfo-btn cfo-btn-primary" onClick={() => setEditing({ lender: "", nickname: "", type: "Business Credit Card", balance: "", rate: "", minPayment: "", dueDate: "", term: "", notes: "" })}>
+            <PlusCircle size={16} /> Add Debt
+          </button>
+        }
+      />
+
+      {(state.debts || []).length === 0 ? (
+        <EmptyState icon={CreditCard} title="No debts tracked" body="No debt? Beautiful. Or add what you have so you can plan to pay it off." action={null} />
+      ) : (
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+            <div className="cfo-hero-card p-6">
+              <div className="cfo-eyebrow mb-2">Total business debt</div>
+              <div className="cfo-num text-3xl" style={{ fontWeight: 500, color: "#B85450" }}>{fmt$(totalBal)}</div>
+            </div>
+            <div className="cfo-hero-card p-6">
+              <div className="cfo-eyebrow mb-2">Min payments / month</div>
+              <div className="cfo-num text-3xl" style={{ fontWeight: 500 }}>{fmt$(totalMin)}</div>
+            </div>
+          </div>
+          <div className="cfo-card-soft overflow-x-auto">
+            <table className="cfo-table">
+              <thead><tr><th>Lender</th><th>Type</th><th style={{ textAlign: "right" }}>Balance</th><th style={{ textAlign: "right" }}>Rate</th><th style={{ textAlign: "right" }}>Min Pmt</th><th>Due</th><th></th></tr></thead>
+              <tbody>
+                {state.debts.map(d => (
+                  <tr key={d.id}>
+                    <td><div className="font-semibold">{d.nickname || d.lender}</div><div className="text-xs" style={{ color: "#9A957F" }}>{d.lender}</div></td>
+                    <td className="text-sm">{d.type}</td>
+                    <td className="cfo-num cfo-num-neg" style={{ textAlign: "right" }}>{fmt$(d.balance)}</td>
+                    <td className="cfo-mono" style={{ textAlign: "right" }}>{d.rate ? fmtPct(d.rate) : "—"}</td>
+                    <td className="cfo-num" style={{ textAlign: "right" }}>{fmt$(d.minPayment)}</td>
+                    <td className="text-sm" style={{ color: "#6B7568" }}>{d.dueDate}</td>
+                    <td><div className="flex justify-end gap-1">
+                      <button onClick={() => setEditing(d)} className="p-1.5 rounded hover:bg-stone-100"><Edit3 size={14} style={{ color: "#6B7568" }} /></button>
+                      <button onClick={() => setConfirmId(d.id)} className="p-1.5 rounded hover:bg-stone-100"><Trash2 size={14} style={{ color: "#B85450" }} /></button>
+                    </div></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      {editing && <Modal open onClose={() => setEditing(null)} title={editing.id ? "Edit debt" : "Add debt"}
+        footer={<>
+          <button className="cfo-btn cfo-btn-ghost" onClick={() => setEditing(null)}>Cancel</button>
+          <button className="cfo-btn cfo-btn-primary" onClick={() => { if (editing.id) dispatch({ type: "UPDATE_ITEM", list: "debts", id: editing.id, patch: editing }); else dispatch({ type: "ADD_ITEM", list: "debts", item: editing }); setEditing(null); }}>Save</button>
+        </>}>
+        <div className="grid grid-cols-2 gap-4">
+          <Field label="Lender / Servicer"><input className="cfo-input" value={editing.lender || ""} onChange={e => setEditing({ ...editing, lender: e.target.value })} /></Field>
+          <Field label="Nickname"><input className="cfo-input" value={editing.nickname || ""} onChange={e => setEditing({ ...editing, nickname: e.target.value })} /></Field>
+          <Field label="Debt Type" span={2}><select className="cfo-input" value={editing.type} onChange={e => setEditing({ ...editing, type: e.target.value })}>{["Business Credit Card", "Business Loan", "Line of Credit", "SBA Loan", "Equipment Loan", "Other"].map(t => <option key={t} value={t}>{t}</option>)}</select></Field>
+          <Field label="Current Balance ($)"><input type="number" step="0.01" className="cfo-input" value={editing.balance || ""} onChange={e => setEditing({ ...editing, balance: e.target.value })} /></Field>
+          <Field label="Interest Rate (decimal, 0.219)"><input type="number" step="0.001" className="cfo-input" value={editing.rate || ""} onChange={e => setEditing({ ...editing, rate: e.target.value })} /></Field>
+          <Field label="Minimum Payment ($)"><input type="number" step="0.01" className="cfo-input" value={editing.minPayment || ""} onChange={e => setEditing({ ...editing, minPayment: e.target.value })} /></Field>
+          <Field label="Due Date (day of month)"><input className="cfo-input" placeholder="15" value={editing.dueDate || ""} onChange={e => setEditing({ ...editing, dueDate: e.target.value })} /></Field>
+          <Field label="Notes" span={2}><input className="cfo-input" value={editing.notes || ""} onChange={e => setEditing({ ...editing, notes: e.target.value })} /></Field>
+        </div>
+      </Modal>}
+      <ConfirmDelete open={!!confirmId} onClose={() => setConfirmId(null)} onConfirm={() => { dispatch({ type: "DELETE_ITEM", list: "debts", id: confirmId }); setConfirmId(null); }} label="this debt" />
+    </div>
+  );
+}
+
+// -------------------- WEEKLY TRACKER --------------------
+
+function WeeklyTracker({ derived }) {
+  return (
+    <div className="cfo-fade">
+      <PageHeader
+        eyebrow="Week 1 Tool"
+        title="Weekly Tracker"
+        subtitle="Check your numbers every Monday in 5 minutes. Auto-pulled from your Income Log and Categorized Spending."
+      />
+      <div className="cfo-card-soft overflow-x-auto">
+        <table className="cfo-table">
+          <thead><tr>
+            <th>Week starting (Mon)</th><th style={{ textAlign: "right" }}>Revenue</th>
+            <th style={{ textAlign: "right" }}>Expenses</th><th style={{ textAlign: "right" }}>Profit</th>
+          </tr></thead>
+          <tbody>
+            {derived.weeks.map(w => (
+              <tr key={w.start}>
+                <td className="cfo-mono text-sm">{fmtDate(w.start)}</td>
+                <td className="cfo-num cfo-num-pos" style={{ textAlign: "right" }}>{fmt$(w.revenue)}</td>
+                <td className="cfo-num cfo-num-neg" style={{ textAlign: "right" }}>{fmt$(w.expenses)}</td>
+                <td className="cfo-num" style={{ textAlign: "right", color: w.profit >= 0 ? "#4F6856" : "#B85450", fontWeight: 600 }}>{fmt$(w.profit)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// -------------------- WEEKLY RHYTHM --------------------
+
+function WeeklyRhythm({ state, dispatch }) {
+  const sections = [
+    { title: "Monday — Check the Pulse", time: "5 min", tasks: ["Open the dashboard", "Note month-to-date: Revenue, Expenses, Profit", 'One question for the week: "What am I focused on?"'] },
+    { title: "Wednesday — Log & Clean", time: "10 min", tasks: ["Log any new income in Income Log", "Categorize any new spending in Categorized Spending", "Flag recurring items with Yes"] },
+    { title: "Friday — Pay Yourself", time: "5 min", tasks: ["If it's the 10th or 25th: transfer owner pay", "Transfer tax % to Tax Savings account", "Transfer profit % to Profit Reserve"] },
+    { title: "Sunday — Weekly Close", time: "10 min", tasks: ["Fill in this week's row on Weekly Tracker", "Note one win + one thing for next week", "Glance at Monthly Summary — on pace for revenue goal?"] },
+    { title: "Monthly — Last Business Day", time: "30 min", tasks: ["Update Current Balances on Business Accounts tab", "Review Profit Snapshot for the month", "Review Cash Flow Cushion — runway healthy?", "Check Goals — on track?", "Adjust Pay Yourself % if revenue has grown"] },
+    { title: "Quarterly", time: "90 min", tasks: ["Quarterly profit distribution from Profit Reserve", "Estimated tax payment from Tax Savings", "Pricing audit: review Effective $/hr by offer", "Reset goals for the next 90 days"] },
+  ];
+  return (
+    <div className="cfo-fade">
+      <PageHeader
+        eyebrow="The Habits"
+        title="Weekly Rhythm"
+        subtitle="Consistency beats perfection. These are the 5-minute rituals that keep your numbers clean and your decisions sharp."
+      />
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        {sections.map((s, i) => (
+          <div key={i} className="cfo-card-soft p-6">
+            <div className="flex items-baseline justify-between mb-4">
+              <h3 className="cfo-display text-xl" style={{ fontWeight: 500 }}>{s.title}</h3>
+              <span className="cfo-pill cfo-pill-gold">{s.time}</span>
+            </div>
+            <div className="space-y-2.5">
+              {s.tasks.map((t, idx) => {
+                const k = `${i}-${idx}`;
+                const checked = !!state.rhythmCheckmarks[k];
+                return (
+                  <button key={k} onClick={() => dispatch({ type: "TOGGLE_RHYTHM", key: k })} className="w-full flex items-start gap-3 text-left p-2 rounded hover:bg-stone-50">
+                    <span className={`cfo-checkbox ${checked ? "checked" : ""}`}>{checked && <CheckSquare size={12} />}</span>
+                    <span className={`text-sm ${checked ? "line-through" : ""}`} style={{ color: checked ? "#9A957F" : "#2A3328" }}>{t}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// -------------------- SETTINGS --------------------
+
+function SettingsPage({ state, dispatch, onReset, onLoadSample }) {
+  const [confirmReset, setConfirmReset] = useState(false);
+  const exportData = () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = `cfomom-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+    URL.revokeObjectURL(url);
+  };
+  return (
+    <div className="cfo-fade">
+      <PageHeader eyebrow="Workspace" title="Settings" subtitle="Manage your data, reset, or load sample data to explore." />
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="cfo-card-soft p-6">
+          <h3 className="cfo-display text-lg mb-3" style={{ fontWeight: 500 }}>Business</h3>
+          <Field label="Business Name"><input className="cfo-input" value={state.setup.businessName} onChange={e => dispatch({ type: "COMPLETE_SETUP", payload: { businessName: e.target.value } })} /></Field>
+          <div className="mt-3"><Field label="Start Month for Numbers"><input type="month" className="cfo-input" value={state.setup.startMonth.slice(0, 7)} onChange={e => dispatch({ type: "COMPLETE_SETUP", payload: { startMonth: e.target.value + "-01" } })} /></Field></div>
+        </div>
+
+        <div className="cfo-card-soft p-6">
+          <h3 className="cfo-display text-lg mb-3" style={{ fontWeight: 500 }}>Data</h3>
+          <p className="text-sm mb-4" style={{ color: "#6B7568" }}>Your data is saved automatically as you use the app. Export a JSON backup or reset everything to start fresh.</p>
+          <div className="flex flex-col gap-2">
+            <button onClick={exportData} className="cfo-btn cfo-btn-ghost"><Download size={14} /> Export JSON backup</button>
+            <button onClick={onLoadSample} className="cfo-btn cfo-btn-ghost"><Sparkles size={14} /> Load sample data (replaces current)</button>
+            <button onClick={() => setConfirmReset(true)} className="cfo-btn cfo-btn-danger-ghost"><Trash2 size={14} /> Reset all data</button>
+          </div>
+        </div>
+      </div>
+      <Modal open={confirmReset} onClose={() => setConfirmReset(false)} title="Reset everything?"
+        footer={<>
+          <button className="cfo-btn cfo-btn-ghost" onClick={() => setConfirmReset(false)}>Cancel</button>
+          <button className="cfo-btn" style={{ background: "#B85450", color: "#fff" }} onClick={() => { onReset(); setConfirmReset(false); }}>Yes, wipe it all</button>
+        </>}>
+        <p className="text-sm">This deletes every account, income entry, expense, goal, and setting in your workspace. This can't be undone.</p>
+      </Modal>
+    </div>
+  );
+}
+
+// -------------------- MAIN APP --------------------
+
+const NAV = [
+  { group: "Overview", items: [{ key: "dashboard", label: "Dashboard", icon: LayoutDashboard }] },
+  { group: "Daily Operations", items: [
+      { key: "income", label: "Income Log", icon: Banknote },
+      { key: "expenses", label: "Categorized Spending", icon: Receipt },
+      { key: "rhythm", label: "Weekly Rhythm", icon: Activity },
+    ]
+  },
+  { group: "Insights", items: [
+      { key: "monthly", label: "Monthly Summary", icon: Calendar },
+      { key: "profit", label: "Profit Snapshot", icon: PieChart },
+      { key: "offers", label: "Revenue by Offer", icon: Tag },
+      { key: "weekly", label: "Weekly Tracker", icon: BarChart3 },
+    ]
+  },
+  { group: "Tools", items: [
+      { key: "payself", label: "Pay Yourself", icon: Wallet },
+      { key: "cushion", label: "Cash Flow Cushion", icon: Heart },
+      { key: "leaks", label: "Cash Flow Leaks", icon: AlertCircle },
+      { key: "pricing", label: "Pricing Audit", icon: Target },
+      { key: "goals", label: "Goals", icon: Sparkles },
+    ]
+  },
+  { group: "Reference", items: [
+      { key: "accounts", label: "Business Accounts", icon: Building2 },
+      { key: "debt", label: "Business Debt", icon: CreditCard },
+      { key: "settings", label: "Settings", icon: Settings },
+    ]
+  },
+];
+
+function CFOMomApp() {
+  const [state, dispatch] = useReducer(reducer, EMPTY_STATE);
+  const [hydrated, setHydrated] = useState(false);
+  const [route, setRoute] = useState("dashboard");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const derived = useDerived(state);
+
+  // Load from storage on mount
+  useEffect(() => { (async () => { const s = await loadState(); dispatch({ type: "HYDRATE", payload: s }); setHydrated(true); })(); }, []);
+  // Save to storage on change (after hydration)
+  useEffect(() => { if (hydrated) saveState(state); }, [state, hydrated]);
+
+  if (!hydrated) {
+    return <div className="cfo-app min-h-screen flex items-center justify-center"><BrandStyles /><div className="cfo-display text-2xl" style={{ color: "#5F7A66" }}>Loading...</div></div>;
+  }
+  if (!state.setup.completedOnboarding) {
+    return <WelcomeScreen
+      onComplete={(payload) => dispatch({ type: "COMPLETE_SETUP", payload })}
+      onLoadSample={() => dispatch({ type: "LOAD_SAMPLE" })} />;
+  }
+
+  const navigate = (key) => { setRoute(key); setSidebarOpen(false); };
+
+  let screen = null;
+  switch (route) {
+    case "dashboard": screen = <Dashboard state={state} derived={derived} dispatch={dispatch} navigate={navigate} />; break;
+    case "income": screen = <IncomeLog state={state} dispatch={dispatch} />; break;
+    case "expenses": screen = <ExpenseLog state={state} dispatch={dispatch} />; break;
+    case "monthly": screen = <MonthlySummary state={state} derived={derived} dispatch={dispatch} />; break;
+    case "profit": screen = <ProfitSnapshot state={state} derived={derived} />; break;
+    case "offers": screen = <RevenueByOffer derived={derived} />; break;
+    case "weekly": screen = <WeeklyTracker derived={derived} />; break;
+    case "payself": screen = <PayYourself state={state} derived={derived} dispatch={dispatch} />; break;
+    case "cushion": screen = <CashFlowCushion state={state} derived={derived} />; break;
+    case "leaks": screen = <CashFlowLeaks derived={derived} />; break;
+    case "pricing": screen = <PricingAudit state={state} dispatch={dispatch} />; break;
+    case "goals": screen = <Goals state={state} dispatch={dispatch} />; break;
+    case "accounts": screen = <BusinessAccounts state={state} dispatch={dispatch} />; break;
+    case "debt": screen = <BusinessDebt state={state} dispatch={dispatch} />; break;
+    case "rhythm": screen = <WeeklyRhythm state={state} dispatch={dispatch} />; break;
+    case "settings": screen = <SettingsPage state={state} dispatch={dispatch} onReset={() => { dispatch({ type: "RESET" }); setRoute("dashboard"); }} onLoadSample={() => { dispatch({ type: "LOAD_SAMPLE" }); setRoute("dashboard"); }} />; break;
+    default: screen = <Dashboard state={state} derived={derived} dispatch={dispatch} navigate={navigate} />;
+  }
+
+  const Sidebar = () => (
+    <div className="flex flex-col h-full" style={{ background: "#FBF8F1", borderRight: "1px solid #E8E4DC" }}>
+      <div className="p-5 pb-3">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-lg flex items-center justify-center" style={{ background: "linear-gradient(135deg, #87A38C, #5F7A66)" }}>
+            <span className="cfo-display text-white text-lg" style={{ fontWeight: 600 }}>C</span>
+          </div>
+          <div>
+            <div className="cfo-display text-lg" style={{ fontWeight: 600, lineHeight: 1 }}>CFO Mom</div>
+            <div className="text-xs truncate max-w-[160px]" style={{ color: "#9A957F" }}>{state.setup.businessName}</div>
+          </div>
+        </div>
+      </div>
+      <nav className="flex-1 overflow-y-auto px-3 pb-4">
+        {NAV.map((g, gi) => (
+          <div key={gi} className="mb-1">
+            <div className="cfo-nav-group-label">{g.group}</div>
+            {g.items.map(it => (
+              <button key={it.key} onClick={() => navigate(it.key)} className={`cfo-nav-item w-full text-left ${route === it.key ? "active" : ""}`}>
+                <it.icon size={16} style={{ color: route === it.key ? "#5F7A66" : "#9A957F", flexShrink: 0 }} />
+                <span>{it.label}</span>
+              </button>
+            ))}
+          </div>
+        ))}
+      </nav>
+      <div className="p-4 border-t" style={{ borderColor: "#E8E4DC" }}>
+        <div className="text-xs flex items-start gap-2" style={{ color: "#9A957F" }}>
+          <Info size={13} className="mt-0.5 shrink-0" />
+          <span>Your data saves automatically and persists between visits.</span>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="cfo-app min-h-screen">
+      <BrandStyles />
+      <div className="flex">
+        {/* Desktop sidebar */}
+        <aside className="hidden lg:block w-64 fixed inset-y-0 z-30"><Sidebar /></aside>
+        {/* Mobile sidebar */}
+        {sidebarOpen && (
+          <div className="lg:hidden fixed inset-0 z-40">
+            <div className="absolute inset-0 bg-black/30" onClick={() => setSidebarOpen(false)} />
+            <aside className="absolute inset-y-0 left-0 w-72 z-50"><Sidebar /></aside>
+          </div>
+        )}
+
+        {/* Main content */}
+        <main className="flex-1 lg:ml-64 min-h-screen">
+          {/* Mobile header */}
+          <div className="lg:hidden sticky top-0 z-20 px-4 py-3 flex items-center gap-3" style={{ background: "#FBF8F1", borderBottom: "1px solid #E8E4DC" }}>
+            <button onClick={() => setSidebarOpen(true)} className="p-2 rounded-md"><Menu size={20} /></button>
+            <div className="cfo-display text-lg" style={{ fontWeight: 600 }}>CFO Mom</div>
+          </div>
+          <div className="px-5 md:px-10 py-7 md:py-10 max-w-7xl">{screen}</div>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+
+const _root = createRoot(document.getElementById("root"));
+_root.render(<CFOMomApp />);
+
+</script>
+</body>
+</html>
